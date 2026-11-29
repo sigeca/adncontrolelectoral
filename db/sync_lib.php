@@ -47,6 +47,74 @@ function resolveDistId(array $item, array $byHash, array $byCpr): ?int
     return $byCpr[$cpr] ?? null;
 }
 
+function getActasDir(): string
+{
+    $dir = dirname(__DIR__) . '/actas';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0777, true);
+        @chmod($dir, 0777);
+    }
+    return $dir;
+}
+
+function saveActaImageToDir(?string $val, string $tipo = 'acta'): ?string
+{
+    if ($val === null) {
+        return null;
+    }
+    $val = trim($val);
+    if ($val === '' || $val === '__IDB_PERSISTED__') {
+        return null;
+    }
+    if (preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s', $val, $m)) {
+        $raw = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+        $tz = @date_default_timezone_get();
+        @date_default_timezone_set('America/Guayaquil');
+        $stamp = date('Ymd_His');
+        if ($tz) {
+            @date_default_timezone_set($tz);
+        }
+        $tag = ($tipo === 'borrador') ? 'borrador' : 'acta';
+        $rand = bin2hex(random_bytes(3));
+        $filename = "{$stamp}_{$tag}_{$rand}.jpg";
+        $dest = getActasDir() . '/' . $filename;
+
+        $saved = false;
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $im = @imagecreatefromstring($raw);
+            if ($im !== false) {
+                $w = imagesx($im);
+                $h = imagesy($im);
+                $bg = imagecreatetruecolor($w, $h);
+                $white = imagecolorallocate($bg, 255, 255, 255);
+                imagefill($bg, 0, 0, $white);
+                imagecopy($bg, $im, 0, 0, 0, 0, $w, $h);
+                $saved = @imagejpeg($bg, $dest, 85);
+                imagedestroy($bg);
+                imagedestroy($im);
+            }
+        }
+        if (!$saved) {
+            @file_put_contents($dest, $raw);
+        }
+        if (is_file($dest)) {
+            @chmod($dest, 0664);
+            return $filename;
+        }
+        return null;
+    }
+    if (preg_match('/^(?:\.\.\/|\/)?actas\/([^\/\s]+)$/i', $val, $m)) {
+        return substr($m[1], 0, 255);
+    }
+    if (strlen($val) > 255) {
+        return null;
+    }
+    return $val;
+}
+
 function ensureSchema(PDO $pdo): void
 {
     static $done = false;
@@ -91,6 +159,25 @@ function ensureSchema(PDO $pdo): void
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (cfg_key)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
+    foreach ([['actas', 'acta_key'], ['respaldos', 'resp_key']] as [$tbl, $pk]) {
+        $cols = $pdo->query("SHOW COLUMNS FROM `{$tbl}`")->fetchAll(PDO::FETCH_ASSOC);
+        $types = [];
+        foreach ($cols as $c) {
+            $types[$c['Field']] = strtolower((string)$c['Type']);
+        }
+        $needAlter = (($types['foto_acta'] ?? '') !== 'varchar(255)') || (($types['foto_borrador'] ?? '') !== 'varchar(255)');
+        if ($needAlter) {
+            $rows = $pdo->query("SELECT `{$pk}` AS k, foto_acta, foto_borrador FROM `{$tbl}` WHERE (foto_acta IS NOT NULL AND foto_acta <> '') OR (foto_borrador IS NOT NULL AND foto_borrador <> '')")->fetchAll(PDO::FETCH_ASSOC);
+            $upd = $pdo->prepare("UPDATE `{$tbl}` SET foto_acta = ?, foto_borrador = ? WHERE `{$pk}` = ?");
+            foreach ($rows as $r) {
+                $fa = saveActaImageToDir($r['foto_acta'], 'acta');
+                $fb = saveActaImageToDir($r['foto_borrador'], 'borrador');
+                $upd->execute([$fa, $fb, $r['k']]);
+            }
+            $pdo->exec("ALTER TABLE `{$tbl}` MODIFY COLUMN `foto_acta` VARCHAR(255) NULL, MODIFY COLUMN `foto_borrador` VARCHAR(255) NULL");
+        }
+    }
 }
 
 function loadAllFromDb(PDO $pdo): array
@@ -586,8 +673,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':dif' => (int)($a['diferencia'] ?? 0),
                     ':cua' => !empty($a['cuadrada']) ? 1 : 0,
                     ':obs' => (string)($a['observaciones'] ?? ''),
-                    ':fa'  => $fa,
-                    ':fb'  => $fb,
+                    ':fa'  => saveActaImageToDir($fa, 'acta'),
+                    ':fb'  => saveActaImageToDir($fb, 'borrador'),
                     ':ts'  => $a['timestamp'] ?? null,
                     ':ext' => empty($extra) ? null : json_encode($extra, JSON_UNESCAPED_UNICODE),
                 ]);
@@ -662,8 +749,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':zon' => (string)($r['zona'] ?? ''),
                     ':rec' => (string)($r['recinto'] ?? ''),
                     ':mes' => (string)($r['mesa'] ?? ''),
-                    ':fa'  => $fa,
-                    ':fb'  => $fb,
+                    ':fa'  => saveActaImageToDir($fa, 'acta'),
+                    ':fb'  => saveActaImageToDir($fb, 'borrador'),
                     ':ts'  => $r['timestamp'] ?? null,
                     ':pay' => json_encode($rCopy, JSON_UNESCAPED_UNICODE),
                 ]);

@@ -16,6 +16,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 $action = $_GET['action'] ?? '';
 
+if ($action === 'upload_acta_foto' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        $raw = file_get_contents('php://input');
+        $payload = json_decode($raw ?: '', true);
+        $dataUrl = is_array($payload) ? (string)($payload['imageDataUrl'] ?? '') : '';
+        $tipo = is_array($payload) ? (string)($payload['tipo'] ?? 'acta') : 'acta';
+        if ($dataUrl === '') {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Falta la imagen (imageDataUrl).'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $dir = getActasDir();
+        if (!is_writable($dir)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'El directorio actas/ no tiene permisos de escritura en el servidor.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $filename = saveActaImageToDir($dataUrl, $tipo);
+        if ($filename === null) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo procesar o guardar la imagen.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        echo json_encode([
+            'ok'       => true,
+            'filename' => $filename,
+            'url'      => '../actas/' . $filename,
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
 if ($action === 'ocr_borrador' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $raw = file_get_contents('php://input');
