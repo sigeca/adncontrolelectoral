@@ -10968,10 +10968,9 @@ function lockSelVal(id,want,label){const s=document.getElementById(id);if(!s)ret
  if(changed){try{s.dispatchEvent(new Event("change",{bubbles:true}))}catch(e){}}}
 function unlockTerrSels(){[...TERR_CANTON_IDS,...TERR_PARR_IDS,...TERR_REC_IDS].forEach(id=>{const s=document.getElementById(id);if(!s||!s.dataset.terrLock)return;delete s.dataset.terrLock;s.disabled=false;s.removeAttribute("title");Array.from(s.options).forEach(o=>{o.disabled=false;o.hidden=false})})}
 function lockTerritorioSelects(){const m=me();if(!m||!m.id||m.rol==="superadmin"||!m.canton){unlockTerrSels();return}
- const lv=LV[m.rol]||0;
- if(lv>=1&&m.canton){TERR_CANTON_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.canton,"Cantón asignado: "+m.canton)}})}
- if(lv>=2&&m.parroquia){TERR_PARR_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.parroquia,"Parroquia asignada: "+m.parroquia)}})}
- if(lv>=3&&m.recinto){TERR_REC_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.recinto,"Recinto asignado: "+m.recinto)}})}}
+ if(m.canton){TERR_CANTON_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.canton,"Cantón asignado: "+m.canton)}})}
+ if(m.parroquia){TERR_PARR_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.parroquia,"Parroquia asignada: "+m.parroquia)}})}
+ if(m.recinto){TERR_REC_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.recinto,"Recinto asignado: "+m.recinto)}})}}
 function applyRole(){const m=me(),al=ALLOW[m.rol];document.body.classList.toggle("rol-observador",m.rol==="observador");document.body.classList.toggle("rol-director",m.rol==="director");document.body.classList.toggle("rol-no-sa",m.rol!=="superadmin");document.body.classList.toggle("rol-coordinador",m.rol==="coordinador");setTimeout(lockDelegado,0);setTimeout(lockTerritorioSelects,0);setTimeout(()=>{try{const t=document.getElementById("tab-pagos");if(t&&!t.classList.contains("hidden")&&window.renderPagos)window.renderPagos()}catch(e){}},0);
  document.querySelectorAll("#sidebar-menu .nav-tab").forEach(b=>{const id=b.id.replace("tab-btn-","");b.style.display=ok(m,id)?"":"none"});
  const w=$("#um-who");if(w)w.innerHTML=m.id?`<b style="color:#e2e8f0">${esc(m.nom+" "+m.ape)}</b><br>${ROLES[m.rol]}<br>${esc(terr(m))}${FULL?"<br>Datos filtrados a tu territorio":""}`:"Sin sesión"}
@@ -13489,8 +13488,9 @@ function datos(dig,modo){const R={},cands={};((window.AppState&&AppState.candida
  return {R,cands}}
 let modoSel="auto";
 function cantonUsuario(){try{const S=__UM.getS(),u=(S.users||[]).find(x=>x.id===S.me);if(!u||u.rol==="superadmin")return "";return N(u.canton||"")}catch(e){return ""}}
-function modoActual(){if(modoSel!=="auto"&&(modoSel==="prov"||MAPAS[modoSel]))return modoSel;const cf=N($("dash-filter-canton")?.value||"");if(MAPAS[cf])return cf;const cu=cantonUsuario();if(MAPAS[cu])return cu;return "prov"}
-window.mapaCalorModo=function(m){modoSel=m||"auto";sig="";render(true)};
+function parroquiaUsuario(){try{const S=__UM.getS(),u=(S.users||[]).find(x=>x.id===S.me);if(!u||u.rol==="superadmin")return "";return N(u.parroquia||"")}catch(e){return ""}}
+function modoActual(){const cu=cantonUsuario();if(cu&&MAPAS[cu])return cu;if(modoSel!=="auto"&&(modoSel==="prov"||MAPAS[modoSel]))return modoSel;const cf=N($("dash-filter-canton")?.value||"");if(MAPAS[cf])return cf;return "prov"}
+window.mapaCalorModo=function(m){const cu=cantonUsuario();if(cu&&MAPAS[cu]){modoSel=cu}else{modoSel=m||"auto"}sig="";render(true)};
 function caja(){let b=$("mapa-cant-box");if(b)return b;const sec=$("tab-resultados");if(!sec)return null;
  b=document.createElement("div");b.id="mapa-cant-box";b.className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden";
  b.innerHTML=`<div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2" style="background:linear-gradient(90deg,#14532d,#15803d)">
@@ -13505,7 +13505,9 @@ function render(force){const box=caja();if(!box)return;const host=$("mapa-cant-s
  const dig=N($("dash-filter-dignidad")?.value||"PREFECTO");const modo=modoActual();const prov=modo==="prov";const M=prov?PROV:MAPAS[modo];const NOM=prov?(k=>NOM_C[k]||k):nombreP;
  const {R,cands}=datos(dig,modo);
  const s=modo+dig+"#"+JSON.stringify(Object.entries(R).map(([k,r])=>[k,r.gan,r.tot,r.actas]));if(!force&&s===sig&&host.childElementCount)return;sig=s;
- const sel=$("mapa-cant-sel");sel.innerHTML=`<option value="prov">Provincia (por cantón)</option>`+Object.keys(MAPAS).sort().map(c=>`<option value="${c}">Cantón ${esc(NOM_C[c]||c)} (por parroquias)</option>`).join("");sel.value=modo;
+ const sel=$("mapa-cant-sel");const cu=cantonUsuario(),pu=parroquiaUsuario();
+ if(cu&&MAPAS[cu]){sel.innerHTML=`<option value="${cu}">Cantón ${esc(NOM_C[cu]||cu)} (por parroquias)</option>`;sel.value=cu;sel.disabled=true;sel.title="Cantón asignado: "+(NOM_C[cu]||cu)}
+ else{sel.disabled=false;sel.removeAttribute("title");sel.innerHTML=`<option value="prov">Provincia (por cantón)</option>`+Object.keys(MAPAS).sort().map(c=>`<option value="${c}">Cantón ${esc(NOM_C[c]||c)} (por parroquias)</option>`).join("");sel.value=modo}
  $("mapa-cant-titulo").textContent=prov?`Mapa de calor · ${DIGN[dig]||dig} · Provincia de Esmeraldas`:`Mapa de calor · ${DIGN[dig]||dig} · Cantón ${NOM_C[modo]||modo} por parroquias`;
  $("mapa-cant-sub").textContent=(prov?"Cada cantón":"Cada parroquia")+" se pinta con el color del candidato ganador (actas cuadradas). Color más intenso = mayor porcentaje.";
  $("mapa-cant-ley-tit").textContent=prov?"Leyenda · cantones ganados":"Leyenda · parroquias ganadas";
@@ -13528,7 +13530,7 @@ function render(force){const box=caja();if(!box)return;const host=$("mapa-cant-s
  if(prov)svg+=`<text x="12" y="28" font-size="15" font-style="italic" fill="#0369a1">Océano Pacífico</text>`;
  svg+=`<text x="${M.W}" y="${M.H+EX+12}" text-anchor="end" font-size="13" font-weight="700" fill="#64748b">N ↑</text></svg>`;
  host.innerHTML=svg;
- host.querySelectorAll(".mc-c").forEach(p=>{p.addEventListener("click",()=>{detalle(p.dataset.k,R,cands,COL,NOM);irAResultados(modo,p.dataset.k)});p.addEventListener("mouseenter",()=>p.setAttribute("stroke","#111827"));p.addEventListener("mouseleave",()=>p.setAttribute("stroke","#ffffff"))});
+ host.querySelectorAll(".mc-c").forEach(p=>{const k=p.dataset.k;const bloq=pu&&!prov&&N(k)!==pu;if(bloq){p.style.opacity="0.35";p.style.cursor="not-allowed";return}p.addEventListener("click",()=>{detalle(k,R,cands,COL,NOM);irAResultados(modo,k)});p.addEventListener("mouseenter",()=>p.setAttribute("stroke","#111827"));p.addEventListener("mouseleave",()=>p.setAttribute("stroke","#ffffff"))});
  const L=ids.sort((a,b)=>gan[b]-gan[a]);
  $("mapa-cant-leyenda").innerHTML=(L.length?L.map(id=>{const c=cands[id]||{};const cs=Object.keys(R).filter(k=>R[k].gan===id&&M.geo[k]).map(k=>NOM(k)).join(", ");return `<div class="flex items-start gap-2 text-[11px]"><span style="width:14px;height:14px;border-radius:3px;background:${COL[id]};display:inline-block;flex:none;margin-top:2px"></span><span class="flex-1 min-w-0"><b>${esc(c.nombre||id)}</b><span class="text-slate-500"> · ${esc(c.lista||"")} ${esc(c.partido||"")}</span><br><span class="text-slate-400">${esc(cs)}</span></span><b>${gan[id]}</b></div>`}).join(""):`<div class="text-[11px] text-slate-500">Aún no hay actas cuadradas de esta dignidad.</div>`)+
   `<div class="flex items-center gap-2 text-[11px] text-slate-500"><span style="width:14px;height:14px;border-radius:3px;background:#f3f4f6;border:1px solid #d1d5db;display:inline-block"></span>Sin actas cuadradas</div>`+
