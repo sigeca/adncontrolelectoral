@@ -7073,23 +7073,32 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
 
       switchTab('digitacion');
 
-      const digSel = document.getElementById('sel-dignidad');
-      if (digSel) { digSel.value = a.dignidad; onDignityOrLocationChange(); }
+      const setSelNorm = (id, val, cb) => {
+        const el = document.getElementById(id);
+        if (!el || !el.options.length || !val) {
+          if (typeof cb === 'function') cb();
+          return;
+        }
+        const nv = normalizeStr(val);
+        const match = Array.from(el.options).find(o => o.value === val || normalizeStr(o.value) === nv);
+        if (match) {
+          el.value = match.value;
+        }
+        if (typeof cb === 'function') cb();
+      };
 
-      const cantSel = document.getElementById('sel-canton');
-      if (cantSel) { cantSel.value = a.canton; onCantonChange(); }
+      const cantSel0 = document.getElementById('sel-canton');
+      if (cantSel0 && cantSel0.options.length === 0) populateCantones('sel-canton');
 
-      const parrSel = document.getElementById('sel-parroquia');
-      if (parrSel) { parrSel.value = a.parroquia; onParroquiaChange(); }
+      const recDist = getRecintoRecord(a.canton, a.parroquia, a.recinto);
+      const zonaTarget = (recDist && recDist.zona) ? recDist.zona : (a.zona || 'ZONA ÚNICA');
 
-      const zonaSel = document.getElementById('sel-zona');
-      if (zonaSel) { zonaSel.value = a.zona || 'ZONA ÚNICA'; onZonaChange(); }
-
-      const recSel = document.getElementById('sel-recinto');
-      if (recSel) { recSel.value = a.recinto; onRecintoChange(); }
-
-      const mesaSel = document.getElementById('sel-mesa');
-      if (mesaSel) { mesaSel.value = a.mesa; loadActaDataForCurrentMesa(); }
+      setSelNorm('sel-dignidad', a.dignidad, onDignityOrLocationChange);
+      setSelNorm('sel-canton', a.canton, onCantonChange);
+      setSelNorm('sel-parroquia', a.parroquia, onParroquiaChange);
+      setSelNorm('sel-zona', zonaTarget, onZonaChange);
+      setSelNorm('sel-recinto', a.recinto, onRecintoChange);
+      setSelNorm('sel-mesa', a.mesa, loadActaDataForCurrentMesa);
 
       showToast(`Cargada ${a.mesa} de ${a.recinto} para corrección y recuadre.`, "info");
     }
@@ -12739,7 +12748,7 @@ let rt=null,rlists=new Set();
 function refresh(ch){ch.forEach(l=>rlists.add(l));clearTimeout(rt);rt=setTimeout(doRefresh,700)}
 function doRefresh(){const ch=rlists;rlists=new Set();const call=n=>{try{if(typeof window[n]==="function")window[n]()}catch(e){console.warn(n,e)}};call("normalizarCuadreActas");call("renderRepositorioActas");call("renderAlimentacion");
  call("updateGlobalProgress");const sec=Array.from(document.querySelectorAll(".tab-content")).find(s=>!s.classList.contains("hidden"));const tab=sec?sec.id.replace(/^tab-/,""):"";
- if(ch.has("dist")){call("populateDistributivoFilterSelects")}
+ if(ch.has("dist")){call("populateDistributivoFilterSelects");const sc=document.getElementById("sel-canton");if(!sc||!sc.options.length||!sc.value){call("initTab1Selectors");call("initDelegadosSelectors")}}
  const R={"resumen-general":["renderResumenGeneral"],resultados:["renderDashboard"],inconsistencias:["renderInconsistenciasModule"],estadisticas:[],dhondt:["renderDhondtModule"],
   distributivo:["renderDistributivoTable"],candidatos:["renderCandidatosModule"],delegados:["renderDelegadosTable"],pagos:["renderPagos"]}[tab]||[];
  R.forEach(call);
