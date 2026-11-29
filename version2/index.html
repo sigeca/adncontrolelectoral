@@ -10938,15 +10938,41 @@ let FULL=null;
 function predFor(m){const c=o=>norm(o.canton)===norm(m.canton),p=o=>c(o)&&norm(o.parroquia)===norm(m.parroquia),r=o=>p(o)&&norm(o.recinto)===norm(m.recinto);
  return {director:c,digitador:c,observador:c,supervisor:p,coordinador:r,delegado:r}[m.rol]||null}
 function merged(){if(!FULL)return null;const pr=FULL.pred,pa=FULL.predA,a={};Object.keys(FULL.actas).forEach(k=>{if(!pa(FULL.actas[k]))a[k]=FULL.actas[k]});
- return {dist:FULL.dist.filter(o=>!pr(o)).concat(AppState.distributivo),del:FULL.del.filter(o=>!pa(o)).concat(AppState.delegados),actas:Object.assign(a,AppState.actas)}}
-function unscope(){if(!FULL)return;const g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;FULL=null}
-function applyScope(){if(!window.AppState)return;unscope();const pr=predFor(me());
- if(pr){const pa0=me().rol==="delegado"?(o=>pr(o)&&norm(o.mesa)===norm(me().mesa)):pr,vpf=me().rol==="superadmin"||(me().rol==="director"&&!!me().verPref),pa=vpf?pa0:(o=>pa0(o)&&String(o.dignidad||"").toUpperCase()!=="PREFECTO");FULL={dist:AppState.distributivo||[],del:AppState.delegados||[],actas:AppState.actas||{},pred:pr,predA:pa};
-  AppState.distributivo=FULL.dist.filter(pr);AppState.delegados=FULL.del.filter(pa);const a={};Object.keys(FULL.actas).forEach(k=>{if(pa(FULL.actas[k]))a[k]=FULL.actas[k]});AppState.actas=a}
+ const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(!pr(FULL.resp[k]))rs[k]=FULL.resp[k]});
+ return {dist:FULL.dist.filter(o=>!pr(o)).concat(AppState.distributivo),del:FULL.del.filter(o=>!pa(o)).concat(AppState.delegados),actas:Object.assign(a,AppState.actas),cand:FULL.cand||AppState.candidatos,resp:Object.assign(rs,AppState.respaldos||{})}}
+function unscope(){if(!FULL)return;const g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;if(g.cand)AppState.candidatos=g.cand;if(g.resp)AppState.respaldos=g.resp;FULL=null}
+function candPredFor(m){const vpf=m.rol==="superadmin"||(m.rol==="director"&&!!m.verPref);return c=>{if(!c)return false;if(String(c.dignidad||"").toUpperCase()==="PREFECTO"&&!vpf)return false;const cc=norm(c.canton);return !cc||cc==="TODOS"||cc===norm(m.canton)}}
+function applyScope(){if(!window.AppState)return;unscope();const m=me(),pr=predFor(m);
+ if(pr){const pa0=m.rol==="delegado"?(o=>pr(o)&&norm(o.mesa)===norm(m.mesa)):pr,vpf=m.rol==="superadmin"||(m.rol==="director"&&!!m.verPref),pa=vpf?pa0:(o=>pa0(o)&&String(o.dignidad||"").toUpperCase()!=="PREFECTO"),pc=candPredFor(m);
+  FULL={dist:AppState.distributivo||[],del:AppState.delegados||[],actas:AppState.actas||{},cand:AppState.candidatos||[],resp:AppState.respaldos||{},pred:pr,predA:pa,predC:pc};
+  AppState.distributivo=FULL.dist.filter(pr);AppState.delegados=FULL.del.filter(pa);AppState.candidatos=FULL.cand.filter(pc);
+  const a={};Object.keys(FULL.actas).forEach(k=>{if(pa(FULL.actas[k]))a[k]=FULL.actas[k]});AppState.actas=a;
+  const rs={};Object.keys(FULL.resp).forEach(k=>{if(pr(FULL.resp[k]))rs[k]=FULL.resp[k]});AppState.respaldos=rs}
  Object.assign(AppState,{selectedCanton:"",selectedParroquia:"",selectedZona:"",selectedRecinto:"",selectedMesaCode:""});
  ["initTab1Selectors","initDelegadosSelectors","populateDistributivoFilterSelects"].forEach(n=>{try{if(typeof window[n]==="function")window[n]()}catch(e){}});
- if(typeof window.updateGlobalProgress==="function"){try{window.updateGlobalProgress()}catch(e){}}}
-function applyRole(){const m=me(),al=ALLOW[m.rol];document.body.classList.toggle("rol-observador",m.rol==="observador");document.body.classList.toggle("rol-director",m.rol==="director");document.body.classList.toggle("rol-no-sa",m.rol!=="superadmin");document.body.classList.toggle("rol-coordinador",m.rol==="coordinador");setTimeout(lockDelegado,0);setTimeout(()=>{try{const t=document.getElementById("tab-pagos");if(t&&!t.classList.contains("hidden")&&window.renderPagos)window.renderPagos()}catch(e){}},0);
+ if(typeof window.updateGlobalProgress==="function"){try{window.updateGlobalProgress()}catch(e){}}
+ setTimeout(lockTerritorioSelects,0)}
+const TERR_CANTON_IDS=["dash-f-canton","dash-filter-canton","incon-filter-canton","stat-filter-canton","dhondt-filter-canton","filter-dist-canton","cf-canton","deleg-top-canton","pagos-canton","rec-f-canton","repo-f-canton","al-f-canton","sel-canton","deleg-canton","cand-canton"];
+const TERR_PARR_IDS=["sel-parroquia","dash-filter-parroquia","incon-filter-parroquia","stat-filter-parroquia","dhondt-filter-parroquia","rec-f-parroquia","repo-f-parroquia","deleg-parroquia","dash-f-parroquia"];
+const TERR_REC_IDS=["sel-recinto","stat-filter-recinto","repo-f-recinto","deleg-recinto"];
+function lockSelVal(id,want,label){const s=document.getElementById(id);if(!s)return;const nw=norm(want);if(!nw)return;
+ const opts=Array.from(s.options);
+ if(!opts.length){const op=document.createElement("option");op.value=want;op.textContent=want;s.appendChild(op)}
+ let match=Array.from(s.options).find(o=>norm(o.value)===nw);
+ if(!match){match=document.createElement("option");match.value=want;match.textContent=want;s.appendChild(match)}
+ Array.from(s.options).forEach(o=>{const ok=norm(o.value)===nw;o.disabled=!ok;o.hidden=!ok});
+ const changed=norm(s.value)!==nw;
+ s.value=match.value;
+ s.disabled=true;
+ s.title=label||("Territorio asignado: "+want);
+ if(changed){try{s.dispatchEvent(new Event("change",{bubbles:true}))}catch(e){}}}
+function unlockTerrSels(){[...TERR_CANTON_IDS,...TERR_PARR_IDS,...TERR_REC_IDS].forEach(id=>{const s=document.getElementById(id);if(!s||!s.dataset.terrLock)return;delete s.dataset.terrLock;s.disabled=false;s.removeAttribute("title");Array.from(s.options).forEach(o=>{o.disabled=false;o.hidden=false})})}
+function lockTerritorioSelects(){const m=me();if(!m||!m.id||m.rol==="superadmin"||!m.canton){unlockTerrSels();return}
+ const lv=LV[m.rol]||0;
+ if(lv>=1&&m.canton){TERR_CANTON_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.canton,"Cantón asignado: "+m.canton)}})}
+ if(lv>=2&&m.parroquia){TERR_PARR_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.parroquia,"Parroquia asignada: "+m.parroquia)}})}
+ if(lv>=3&&m.recinto){TERR_REC_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.recinto,"Recinto asignado: "+m.recinto)}})}}
+function applyRole(){const m=me(),al=ALLOW[m.rol];document.body.classList.toggle("rol-observador",m.rol==="observador");document.body.classList.toggle("rol-director",m.rol==="director");document.body.classList.toggle("rol-no-sa",m.rol!=="superadmin");document.body.classList.toggle("rol-coordinador",m.rol==="coordinador");setTimeout(lockDelegado,0);setTimeout(lockTerritorioSelects,0);setTimeout(()=>{try{const t=document.getElementById("tab-pagos");if(t&&!t.classList.contains("hidden")&&window.renderPagos)window.renderPagos()}catch(e){}},0);
  document.querySelectorAll("#sidebar-menu .nav-tab").forEach(b=>{const id=b.id.replace("tab-btn-","");b.style.display=ok(m,id)?"":"none"});
  const w=$("#um-who");if(w)w.innerHTML=m.id?`<b style="color:#e2e8f0">${esc(m.nom+" "+m.ape)}</b><br>${ROLES[m.rol]}<br>${esc(terr(m))}${FULL?"<br>Datos filtrados a tu territorio":""}`:"Sin sesión"}
 const DEL_KEEP=/switchActaPhotoTab|openFotoFullscreen|rotateActaFoto|zoomActaFoto|rotateBorradorFoto|zoomBorradorFoto/;
@@ -11094,7 +11120,12 @@ function showLogin(){
  gate(`${head("Control electoral · Seccionales")}<p style="color:#5d6b76;margin:0">Ingresa con tu usuario y contraseña para continuar.</p>${row("Usuario","u","text","username")}${row("Contraseña","p","password","current-password")}<button class="b p" style="width:100%;margin-top:16px;padding:10px">Ingresar</button><p style="color:#5d6b76;font-size:12px;margin:12px 0 0">Delegados y coordinadores: su usuario y contraseña son el número de cédula. Si olvidaste tu contraseña, pide al administrador que la restablezca.</p>`,
   async el=>{const r=await tryLogin(el.u.value,el.p.value);if(r.err)return r.err;return enter(r.u)})}
 window.__UM={getS:()=>S,rol:()=>me().rol,verPref:()=>{const m=me();return m.rol==="superadmin"||(m.rol==="director"&&!!m.verPref)},full:()=>FULL?merged():null,
- setFull(o){if(!FULL)return false;FULL.dist=o.dist;FULL.del=o.del;FULL.actas=o.actas;AppState.distributivo=o.dist.filter(FULL.pred);AppState.delegados=o.del.filter(FULL.predA);const a={};Object.keys(o.actas).forEach(k=>{if(FULL.predA(o.actas[k]))a[k]=o.actas[k]});AppState.actas=a;return true},
+ setFull(o){if(!FULL)return false;FULL.dist=o.dist;FULL.del=o.del;FULL.actas=o.actas;if(Array.isArray(o.cand))FULL.cand=o.cand;if(o.resp&&typeof o.resp==="object")FULL.resp=o.resp;
+  AppState.distributivo=o.dist.filter(FULL.pred);AppState.delegados=o.del.filter(FULL.predA);
+  if(Array.isArray(FULL.cand)&&FULL.predC)AppState.candidatos=FULL.cand.filter(FULL.predC);
+  const a={};Object.keys(o.actas).forEach(k=>{if(FULL.predA(o.actas[k]))a[k]=o.actas[k]});AppState.actas=a;
+  const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(FULL.pred(FULL.resp[k]))rs[k]=FULL.resp[k]});AppState.respaldos=rs;
+  setTimeout(lockTerritorioSelects,0);return true},
  setShared(users,audit,first){const m=S.me;if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   try{if(m&&!S.users.find(u=>u.id===m)){logout();return}const t=document.getElementById("tab-usuarios");if(root&&t&&!t.classList.contains("hidden")&&!(dlg&&dlg.open))render()}catch(e){}},
  refreshResp(){try{respaldo()}catch(e){}}};
@@ -11115,12 +11146,13 @@ function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textConten
 function init(){
  $("#um-session").innerHTML='<div id="um-who" style="line-height:1.4"></div><button id="um-out" class="b" style="margin-top:8px;width:100%;font-size:12px">Cerrar sesión</button>';$("#um-session").classList.add("um");$("#um-out").onclick=logout;root=$("#um-root");dlg=document.createElement("dialog");dlg.className="um";document.body.appendChild(dlg);
  S.me="";
- const os=window.saveAppState;window.saveAppState=function(){if(!FULL)return os.apply(this,arguments);const c={d:AppState.distributivo,l:AppState.delegados,a:AppState.actas},g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;
-  try{return os.apply(this,arguments)}finally{AppState.distributivo=c.d;AppState.delegados=c.l;AppState.actas=c.a;if(typeof window.updateGlobalProgress==="function")window.updateGlobalProgress()}};
+ const os=window.saveAppState;window.saveAppState=function(){if(!FULL)return os.apply(this,arguments);const c={d:AppState.distributivo,l:AppState.delegados,a:AppState.actas,cd:AppState.candidatos,rs:AppState.respaldos},g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;if(g.cand)AppState.candidatos=g.cand;if(g.resp)AppState.respaldos=g.resp;
+  try{return os.apply(this,arguments)}finally{AppState.distributivo=c.d;AppState.delegados=c.l;AppState.actas=c.a;AppState.candidatos=c.cd;AppState.respaldos=c.rs;if(typeof window.updateGlobalProgress==="function")window.updateGlobalProgress()}};
  const olad=window.loadActaDataForCurrentMesa;if(typeof olad==="function")window.loadActaDataForCurrentMesa=function(){const r=olad.apply(this,arguments);if(LCK(me().rol))applyDelLock();return r};
  ["saveCurrentActa","clearCurrentActaForm","goToNextMesa","removeCurrentActaFoto","removeCurrentBorradorFoto"].forEach(n=>{const f0=window[n];if(typeof f0!=="function")return;window[n]=function(e){if(LCK(me().rol)){if(e&&e.preventDefault)e.preventDefault();if(typeof window.showToast==="function")window.showToast("Acción bloqueada: solo puede subir el respaldo gráfico y elegir mesas de su recinto.","error");return}return f0.apply(this,arguments)}});
  {const sm=window.selectMesaVisual;if(typeof sm==="function")window.selectMesaVisual=function(c){const u=me();if(u.rol==="delegado"&&norm(c)!==norm(u.mesa)){if(typeof window.showToast==="function")window.showToast("Solo puede trabajar en su mesa asignada: "+u.mesa+".","error");return}const r=sm.apply(this,arguments);if(LCK(me().rol))setTimeout(applyDelLock,0);return r}}
- const orig=window.switchTab;window.switchTab=function(id){if(!ok(me(),id)){note("Sin acceso","Tu rol no tiene acceso a ese módulo.");return}orig(id);if(id==="digitacion")lockDelegado();if(id==="usuarios"){sub="panel";render()}if(id==="respaldo")respaldo()};
+ const orig=window.switchTab;window.switchTab=function(id){if(!ok(me(),id)){note("Sin acceso","Tu rol no tiene acceso a ese módulo.");return}orig(id);setTimeout(lockTerritorioSelects,40);if(id==="digitacion")lockDelegado();if(id==="usuarios"){sub="panel";render()}if(id==="respaldo")respaldo()};
+ setInterval(()=>{if(!document.hidden&&me().rol!=="superadmin")lockTerritorioSelects()},1200);
  root.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.s){sub=b.dataset.s;render();return}
   if(b.dataset.p){F.page+=+b.dataset.p;draw();return}
@@ -12451,7 +12483,7 @@ function hideOverlay(){if(ov){ov.remove();ov=null}}
 
 /* ---------- lectura del estado completo de la app ---------- */
 function src(){const A=window.AppState||{},U=window.__UM,m=U&&U.full?U.full():null,S=U&&U.getS?U.getS():null,P=window.__PAGOS?window.__PAGOS.get():null;
- return {dist:m?m.dist:(A.distributivo||[]),deleg:m?m.del:(A.delegados||[]),actas:m?m.actas:(A.actas||{}),cand:A.candidatos||[],resp:A.respaldos||{},
+ return {dist:m?m.dist:(A.distributivo||[]),deleg:m?m.del:(A.delegados||[]),actas:m?m.actas:(A.actas||{}),cand:(m&&m.cand)?m.cand:(A.candidatos||[]),resp:(m&&m.resp)?m.resp:(A.respaldos||{}),
   pagos:P?P.pagos:{},tarifas:P?P.tarifas:{},alim:window.__ALIM?window.__ALIM.get():{},notif:window.__NOTIF?window.__NOTIF.get():{},users:S?S.users:[],audit:S?S.audit:[]}}
 function itemKey(L,x){if(!x||typeof x!=="object")return JSON.stringify(x);
  if(L==="dist")return [x.canton,x.parroquia,x.zona,x.recinto].map(norm).join("|");
@@ -12611,10 +12643,8 @@ window.print=function(){toast("La impresión directa no está disponible aquí. 
 /* ---------- arranque ---------- */
 function applyMysqlState(d){
  const A=window.AppState,U=window.__UM,S=src();
- const f={dist:Array.isArray(d.dist)?d.dist:S.dist,del:Array.isArray(d.deleg)?d.deleg:S.deleg,actas:(d.actas&&typeof d.actas==="object")?d.actas:S.actas};
- if(!(U&&U.setFull&&U.setFull(f))){A.distributivo=f.dist;A.delegados=f.del;A.actas=f.actas}
- if(Array.isArray(d.cand))A.candidatos=d.cand;
- if(d.resp&&typeof d.resp==="object")A.respaldos=d.resp;
+ const f={dist:Array.isArray(d.dist)?d.dist:S.dist,del:Array.isArray(d.deleg)?d.deleg:S.deleg,actas:(d.actas&&typeof d.actas==="object")?d.actas:S.actas,cand:Array.isArray(d.cand)?d.cand:S.cand,resp:(d.resp&&typeof d.resp==="object")?d.resp:S.resp};
+ if(!(U&&U.setFull&&U.setFull(f))){A.distributivo=f.dist;A.delegados=f.del;A.actas=f.actas;A.candidatos=f.cand;A.respaldos=f.resp}
  if(d.alim&&window.__ALIM)window.__ALIM.set(d.alim);
  if(d.notif&&window.__NOTIF)window.__NOTIF.set(d.notif);
  if((d.pagos||d.tarifas)&&window.__PAGOS)window.__PAGOS.set(d.tarifas||S.tarifas,d.pagos||S.pagos);
