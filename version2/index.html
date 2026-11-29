@@ -3662,11 +3662,12 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
     (function(){
       const KEY='CNE_PAGOS_2027';
       const ROLES={MESA:'Delegado de Mesa',COORD:'Coordinador de Recinto',ESCANER:'Delegado de Escáner',SUPERV:'Supervisor'};
+      const isWeb=(location.protocol==='http:'||location.protocol==='https:');
       let P={tarifas:{MESA:25,COORD:35,ESCANER:30,SUPERV:40},pagos:{}};
-      try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);P.tarifas=Object.assign(P.tarifas,o.tarifas||{});P.pagos=o.pagos||{};}}catch(e){}
+      if(!isWeb){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);P.tarifas=Object.assign(P.tarifas,o.tarifas||{});P.pagos=o.pagos||{};}}catch(e){}}
       let sel=new Set(), target=[];
-      const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
-      window.__PAGOS={get:()=>P,set:(t,p)=>{P.tarifas=Object.assign({MESA:25,COORD:35,ESCANER:30,SUPERV:40},t||{});P.pagos=p||{};try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}}};
+      const save=()=>{if(!isWeb){try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
+      window.__PAGOS={get:()=>P,set:(t,p)=>{P.tarifas=Object.assign({MESA:25,COORD:35,ESCANER:30,SUPERV:40},t||{});P.pagos=p||{};if(!isWeb){try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}}}};
       const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       const money=n=>'$'+(Number(n)||0).toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
       function rolKey(d){
@@ -10988,11 +10989,11 @@ const LEV=["canton","parroquia","recinto","mesa"],LBL={canton:"Cantón",parroqui
 const CONS=["resumen-general","resultados","inconsistencias","usuarios"];
 const ALLOW={superadmin:null,director:["resumen-general","digitacion","resultados","inconsistencias","repositorio","recintos","estadisticas","dhondt","delegados","usuarios"],supervisor:null,coordinador:["digitacion"],delegado:["digitacion"],digitador:["digitacion"],observador:["resultados"]};
 ALLOW.guest=[];RANK.guest=9;LV.guest=0;
-const KEY="CNE_USUARIOS_V1",PS=8;
+const KEY="CNE_USUARIOS_V1",PS=8,isWebUM=(location.protocol==="http:"||location.protocol==="https:");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+let S;if(!isWebUM){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
 if(!S||!Array.isArray(S.users)||!S.users.length)S={users:[{id:"u0",nom:"Administrador",ape:"General",ced:"0000000000",tel:"",mail:"",user:"admin",salt:"7NrRUjA52hDYlryl1RgUuw==",hash:"hj4y/Nb/F8AQfbgVur3fQiQ52ZNhuBLUxIHWzIDnVr4=",rol:"superadmin",activo:true,bloq:false,cambio:false,ultimo:null,canton:"",parroquia:"",recinto:"",mesa:""}],audit:[],me:"u0"};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
+const save=()=>{if(!isWebUM){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
 const GUEST={id:"",rol:"guest",user:"",nom:"",ape:"",canton:"",parroquia:"",recinto:"",mesa:""};
 const me=()=>S.users.find(u=>u.id===S.me)||GUEST;
 const log=(op,det,usr)=>{S.audit.unshift({t:new Date().toISOString(),usr:usr||me().user,op,det});S.audit=S.audit.slice(0,300);save()};
@@ -11216,7 +11217,7 @@ window.__UM={getS:()=>S,rol:()=>me().rol,verPref:()=>{const m=me();return m.rol=
   const a={};Object.keys(o.actas).forEach(k=>{if(FULL.predA(o.actas[k]))a[k]=o.actas[k]});AppState.actas=a;
   const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(FULL.pred(respObj(k,FULL.resp[k])))rs[k]=FULL.resp[k]});AppState.respaldos=rs;
   setTimeout(lockTerritorioSelects,0);return true},
- setShared(users,audit,first){const m=S.me||(()=>{try{return localStorage.getItem("CNE_UM_SESSION_ID")||""}catch(e){return ""}})();if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ setShared(users,audit,first){const m=S.me||(()=>{try{return localStorage.getItem("CNE_UM_SESSION_ID")||""}catch(e){return ""}})();if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;if(!isWebUM){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   try{
    if(m){
     const u=S.users.find(x=>x.id===m&&x.activo&&!x.bloq);
@@ -11992,10 +11993,11 @@ const T=(m,t)=>{try{showToast(m,t||"success")}catch(e){}};
 const rol=()=>{try{return __UM.rol()}catch(e){return ""}};
 const esAdmin=()=>rol()==="superadmin";
 const usuario=()=>{try{const S=__UM.getS();const u=(S.users||[]).find(x=>x.id===S.me);return u?((u.nom||"")+" "+(u.ape||"")).trim()||u.id:""}catch(e){return ""}};
-let A={};try{A=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){A={}}
+const isWebAlim=(location.protocol==="http:"||location.protocol==="https:");
+let A={};if(!isWebAlim){try{A=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){A={}}}
 const precios=()=>Object.assign({D:3,A:5,M:4},(A.__precios||{}));
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(A))}catch(e){}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
-window.__ALIM={get:()=>A,set:v=>{A=v&&typeof v==="object"?v:{};try{localStorage.setItem(KEY,JSON.stringify(A))}catch(e){}}};
+const save=()=>{if(!isWebAlim){try{localStorage.setItem(KEY,JSON.stringify(A))}catch(e){}}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
+window.__ALIM={get:()=>A,set:v=>{A=v&&typeof v==="object"?v:{};if(!isWebAlim){try{localStorage.setItem(KEY,JSON.stringify(A))}catch(e){}}}};
 
 function rolKey(d){const m=N(d.mesa),r=N(d.rol);
  if(r==="DELEGADO_ESCANER"||m.includes("ESCANER"))return "ESCANER";
@@ -12476,8 +12478,8 @@ window.exportarCredencialesPDF=function(){
 </script>
 <script id="notif-fotos">
 (function(){
-const LK="CNE_NOTIF_FOTOS_V1",SEENK="CNE_NOTIF_SEEN_TS",READK="CNE_NOTIF_READ_TS",MAX=600;
-let N={};try{N=JSON.parse(localStorage.getItem(LK)||"{}")||{}}catch(e){N={}}
+const LK="CNE_NOTIF_FOTOS_V1",SEENK="CNE_NOTIF_SEEN_TS",READK="CNE_NOTIF_READ_TS",MAX=600,isWebNf=(location.protocol==="http:"||location.protocol==="https:");
+let N={};if(!isWebNf){try{N=JSON.parse(localStorage.getItem(LK)||"{}")||{}}catch(e){N={}}}
 const ls=(k,v)=>{const kk=k+"_"+((()=>{try{return __UM.getS().me||""}catch(e){return ""}})());try{if(v===undefined)return localStorage.getItem(kk);localStorage.setItem(kk,v)}catch(e){return null}};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const me=()=>{try{const S=__UM.getS();const u=(S.users||[]).find(x=>x.id===S.me);return u?(u.nom||u.usuario||u.id):""}catch(e){return ""}};
@@ -12496,7 +12498,7 @@ function enTerritorio(x){
  return true;
 }
 function lista(){const vp=window.__verPrefecto?window.__verPrefecto():true;return Object.values(N).filter(x=>x&&x.t&&(vp||String(x.dig||"").toUpperCase()!=="PREFECTO")&&enTerritorio(x)).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0)}
-function persist(){try{localStorage.setItem(LK,JSON.stringify(N))}catch(e){}}
+function persist(){if(!isWebNf){try{localStorage.setItem(LK,JSON.stringify(N))}catch(e){}}}
 function prune(){const L=Object.values(N).filter(x=>x&&x.t).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);if(L.length>MAX)L.slice(MAX).forEach(x=>delete N[x.id])}
 function estado(x){let a=null;try{const k=getActaKey(x.dig,x.canton,x.parroquia,x.recinto,x.mesa);a=(AppState.actas||{})[k]||null}catch(e){}return a}
 const txt=r=>`Parroquia ${r.parroquia||"—"} · Recinto ${r.recinto||"—"} · Mesa ${r.mesa||"—"}`;
@@ -12662,9 +12664,10 @@ async function apiFetch(action,opts){
  const p=String(location.pathname||"");
  const rootApi=/\/version2(?:\/|$)/i.test(p)?(p.replace(/\/version2(?:\/.*)?$/i,"").replace(/\/+$/,"")+"/api.php"):mysqlApiBase;
  const bases=[...new Set([rootApi,mysqlApiBase,"api.php"])];
+ const q=action==="load"?("load&_t="+Date.now()):encodeURIComponent(action);
  let last=null;
  for(const base of bases){
-  const r=await fetch(base+"?action="+encodeURIComponent(action),opts);
+  const r=await fetch(base+"?action="+q,opts);
   last=r;
   if(r.status!==404){mysqlApiBase=base;return r}
  }
@@ -12787,19 +12790,36 @@ function applyMysqlState(d){
  refresh(Object.keys(LISTS));
  if(typeof window.refreshOcrCantonUI==="function")setTimeout(window.refreshOcrCantonUI,0);
 }
+let lastMysqlSig="",mysqlPollTimer=null;
+function startMysqlPolling(){
+ if(mysqlPollTimer)return;
+ mysqlPollTimer=setInterval(async()=>{
+  if(!mysqlMode||!ready||document.hidden||pushing||timer)return;
+  try{
+   const r=await apiFetch("load",{cache:"no-store"});
+   if(!r||!r.ok)return;
+   const txt=await r.text();
+   if(!txt||txt===lastMysqlSig)return;
+   const j=JSON.parse(txt);
+   if(j&&j.ok&&j.data){lastMysqlSig=txt;applyMysqlState(j.data);setStatus("ok")}
+  }catch(e){}
+ },10000);
+}
 async function startMysql(){
  if(location.protocol!=="http:"&&location.protocol!=="https:")return false;
  overlay("Cargando datos desde la base de datos…");
  try{
-  const r=await apiFetch("load",{cache:"no-store"});
-  const j=await r.json().catch(()=>null);
+  const r=await apiFetch("load&_t="+Date.now(),{cache:"no-store"});
+  const raw=await r.text();
+  const j=(()=>{try{return JSON.parse(raw)}catch(e){return null}})();
   if(!r.ok||!j||!j.ok||!j.data){
    hideOverlay();
    if(j&&j.error){console.warn("mysql load error:",j.error);toast("Error de conexión MySQL: "+j.error,"error")}
    return false;
   }
   mysqlMode=true;
-  try{["CNE_ELECTORAL_STATE_2026","CNE_ELECTORAL_BACKUP_2026","CNE_ALIM_2027","CNE_NOTIF_2027"].forEach(k=>localStorage.removeItem(k))}catch(e){}
+  lastMysqlSig=raw;
+  try{["CNE_ELECTORAL_STATE_2026","CNE_ELECTORAL_BACKUP_2026","CNE_PAGOS_2027","CNE_USUARIOS_V1","CNE_ALIM_V1","CNE_ALIM_2027","CNE_NOTIF_FOTOS_V1","CNE_NOTIF_2027","CNE_OCR_CANTONES_V1"].forEach(k=>localStorage.removeItem(k))}catch(e){}
   const d=j.data;
   const isEmpty=(!d.dist||!d.dist.length)&&(!d.cand||!d.cand.length)&&(!d.deleg||!d.deleg.length)&&(!d.actas||!Object.keys(d.actas).length);
   if(isEmpty){
@@ -12807,6 +12827,7 @@ async function startMysql(){
   }else{
    applyMysqlState(d);initialized=true;ready=true;setStatus("ok");
   }
+  startMysqlPolling();
   hideOverlay();
   return true;
  }catch(e){hideOverlay();console.warn("mysql load",e);return false}
@@ -13904,13 +13925,15 @@ function getOcrCantonesMap() {
       return Object.assign({}, P.tarifas.ocr_cantones);
     }
   } catch (e) {}
-  try {
-    const raw = localStorage.getItem(OCR_CFG_LS);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") return parsed;
-    }
-  } catch (e) {}
+  if (location.protocol !== "http:" && location.protocol !== "https:") {
+    try {
+      const raw = localStorage.getItem(OCR_CFG_LS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+  }
   return {};
 }
 
@@ -13920,7 +13943,9 @@ function saveOcrCantonesMap(map) {
     const nk = normCanton(k);
     if (nk) clean[nk] = !!map[k];
   });
-  try { localStorage.setItem(OCR_CFG_LS, JSON.stringify(clean)); } catch (e) {}
+  if (location.protocol !== "http:" && location.protocol !== "https:") {
+    try { localStorage.setItem(OCR_CFG_LS, JSON.stringify(clean)); } catch (e) {}
+  }
   try {
     if (window.__PAGOS && window.__PAGOS.get && window.__PAGOS.set) {
       const P = window.__PAGOS.get();
