@@ -12722,11 +12722,22 @@ async function processPhotos(){const S=src(),objs=[];[S.actas,S.resp].forEach(m=
    if(cur[0]===v)window.currentActaFotoData=r;if(cur[1]===v)window.currentBorradorFotoData=r}}}}}
 
 /* ---------- escritura ---------- */
-const LAST_HASH={};let LAST_ACTAS_KEYS=new Set();
+const LAST_HASH={};let LAST_ACTAS_KEYS=new Set(),LAST_USERS_MAP=new Map(),LAST_AUDIT_KEYS=new Set();
+const auditKeyOf=a=>a&&typeof a==="object"?[a.t||"",a.usr||"",a.op||"",a.det||""].join("|"):"";
 function snapshotMysqlHashes(S){
  S=S||src();
  Object.keys(LISTS).forEach(k=>{try{LAST_HASH[k]=JSON.stringify(S[k])}catch(e){}});
  try{LAST_ACTAS_KEYS=new Set(Object.keys((S&&S.actas)||{}) )}catch(e){LAST_ACTAS_KEYS=new Set()}
+ try{
+  const um=new Map();
+  (Array.isArray(S&&S.users)?S.users:[]).forEach(u=>{if(u&&u.id!=null)try{um.set(String(u.id),JSON.stringify(u))}catch(e){}});
+  LAST_USERS_MAP=um;
+ }catch(e){LAST_USERS_MAP=new Map()}
+ try{
+  const ak=new Set();
+  (Array.isArray(S&&S.audit)?S.audit:[]).forEach(a=>{const k=auditKeyOf(a);if(k)ak.add(k)});
+  LAST_AUDIT_KEYS=ak;
+ }catch(e){LAST_AUDIT_KEYS=new Set()}
 }
 function schedule(){if((!db&&!mysqlMode)||readOnly)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;push()},600)}
 async function apiFetch(action,opts){
@@ -12751,7 +12762,34 @@ async function pushMysql(){
   const payload={},pushedKeys=[],pushedHashes={};
   Object.keys(LISTS).forEach(k=>{
    let s="";try{s=JSON.stringify(S[k])}catch(e){return}
-   if(LAST_HASH[k]!==s){payload[k]=S[k];pushedKeys.push(k);pushedHashes[k]=s}
+   if(LAST_HASH[k]!==s){
+    if(k==="users"){
+     const curArr=Array.isArray(S.users)?S.users:[];
+     const curIds=new Set();
+     const changedUsers=[];
+     curArr.forEach(u=>{
+      if(!u||u.id==null)return;
+      const id=String(u.id);curIds.add(id);
+      let us="";try{us=JSON.stringify(u)}catch(e){return}
+      if(LAST_USERS_MAP.get(id)!==us)changedUsers.push(u);
+     });
+     const deletedUsers=Array.from(LAST_USERS_MAP.keys()).filter(id=>!curIds.has(id));
+     if(changedUsers.length||deletedUsers.length){
+      if(changedUsers.length)payload.users=changedUsers;
+      if(deletedUsers.length)payload.deleted_users=deletedUsers;
+      pushedKeys.push(k);pushedHashes[k]=s;
+     }
+    }else if(k==="audit"){
+     const curAud=Array.isArray(S.audit)?S.audit:[];
+     const newAud=curAud.filter(a=>{const ak=auditKeyOf(a);return ak&&!LAST_AUDIT_KEYS.has(ak)});
+     if(newAud.length){
+      payload.audit=newAud;
+      pushedKeys.push(k);pushedHashes[k]=s;
+     }
+    }else{
+     payload[k]=S[k];pushedKeys.push(k);pushedHashes[k]=s;
+    }
+   }
   });
   if(!pushedKeys.length){setStatus("ok");return}
   if(Object.prototype.hasOwnProperty.call(payload,"actas")){
@@ -12765,6 +12803,16 @@ async function pushMysql(){
   pushedKeys.forEach(k=>{LAST_HASH[k]=pushedHashes[k]});
   if(Object.prototype.hasOwnProperty.call(payload,"actas")){
    LAST_ACTAS_KEYS=new Set(Object.keys(S.actas||{}));
+  }
+  if(pushedKeys.includes("users")){
+   const um=new Map();
+   (Array.isArray(S.users)?S.users:[]).forEach(u=>{if(u&&u.id!=null)try{um.set(String(u.id),JSON.stringify(u))}catch(e){}});
+   LAST_USERS_MAP=um;
+  }
+  if(pushedKeys.includes("audit")){
+   const ak=new Set();
+   (Array.isArray(S.audit)?S.audit:[]).forEach(a=>{const k=auditKeyOf(a);if(k)ak.add(k)});
+   LAST_AUDIT_KEYS=ak;
   }
   lastMysqlSig="";
  }catch(e){ok=false;console.warn("mysql sync push",e);toast("Error al guardar en el servidor: "+(e&&e.message?e.message:"sin conexión"),"error");setStatus("error");setTimeout(schedule,5000)}
@@ -12875,19 +12923,21 @@ function applyMysqlState(d){
  if(typeof window.refreshOcrCantonUI==="function")setTimeout(window.refreshOcrCantonUI,0);
 }
 let lastMysqlSig="",mysqlPollTimer=null;
+async function pollMysqlOnce(){
+ if(!mysqlMode||!ready||document.hidden||pushing||timer)return;
+ try{
+  const r=await apiFetch("load",{cache:"no-store"});
+  if(!r||!r.ok)return;
+  const txt=await r.text();
+  if(!txt||txt===lastMysqlSig)return;
+  const j=JSON.parse(txt);
+  if(j&&j.ok&&j.data){lastMysqlSig=txt;applyMysqlState(j.data);setStatus("ok")}
+ }catch(e){}
+}
 function startMysqlPolling(){
  if(mysqlPollTimer)return;
- mysqlPollTimer=setInterval(async()=>{
-  if(!mysqlMode||!ready||document.hidden||pushing||timer)return;
-  try{
-   const r=await apiFetch("load",{cache:"no-store"});
-   if(!r||!r.ok)return;
-   const txt=await r.text();
-   if(!txt||txt===lastMysqlSig)return;
-   const j=JSON.parse(txt);
-   if(j&&j.ok&&j.data){lastMysqlSig=txt;applyMysqlState(j.data);setStatus("ok")}
-  }catch(e){}
- },10000);
+ mysqlPollTimer=setInterval(pollMysqlOnce,10000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollMysqlOnce()});
 }
 async function startMysql(){
  if(location.protocol!=="http:"&&location.protocol!=="https:")return false;

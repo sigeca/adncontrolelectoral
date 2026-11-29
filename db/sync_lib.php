@@ -451,9 +451,9 @@ function loadAllFromDb(PDO $pdo): array
         ];
     }
 
-    // 9. Auditoría
+    // 9. Auditoría (más recientes primero)
     $audit = [];
-    $stmtAud = $pdo->query('SELECT t, usr, op, det, ip, mac, region FROM auditoria ORDER BY id ASC LIMIT 300');
+    $stmtAud = $pdo->query('SELECT t, usr, op, det, ip, mac, region FROM auditoria ORDER BY t DESC, id DESC LIMIT 300');
     foreach ($stmtAud as $r) {
         $audit[] = [
             't'      => $r['t'],
@@ -965,25 +965,44 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':cpw'  => !empty($u['cedpw']) ? 1 : 0,
                 ]);
             }
-            if ($allowDeletes && count($uIds) > 0) {
-                $existing = $pdo->query('SELECT id FROM usuarios')->fetchAll(PDO::FETCH_COLUMN);
+            if ($allowDeletes && isset($data['deleted_users']) && is_array($data['deleted_users'])) {
                 $delUsr = $pdo->prepare('DELETE FROM usuarios WHERE id = ?');
-                foreach ($existing as $eid) {
-                    if (!isset($uIds[$eid])) {
-                        $delUsr->execute([$eid]);
+                foreach ($data['deleted_users'] as $duid) {
+                    $duid = (string)$duid;
+                    if ($duid !== '' && $duid !== 'u0' && !isset($uIds[$duid])) {
+                        $delUsr->execute([$duid]);
                     }
                 }
             }
             $counts['users'] = count($uIds);
+        } elseif ($allowDeletes && isset($data['deleted_users']) && is_array($data['deleted_users'])) {
+            $delUsr = $pdo->prepare('DELETE FROM usuarios WHERE id = ?');
+            foreach ($data['deleted_users'] as $duid) {
+                $duid = (string)$duid;
+                if ($duid !== '' && $duid !== 'u0') {
+                    $delUsr->execute([$duid]);
+                }
+            }
         }
 
-        // 9. Auditoría
+        // 9. Auditoría (solo inserción incremental, nunca borrar historial existente)
         if (isset($data['audit']) && is_array($data['audit'])) {
             $clientInfo = null;
-            $pdo->exec('DELETE FROM auditoria');
+            $existingAud = [];
+            foreach ($pdo->query('SELECT t, usr, op, det FROM auditoria ORDER BY id DESC LIMIT 1000') as $er) {
+                $existingAud[$er['t'] . '|' . $er['usr'] . '|' . $er['op'] . '|' . $er['det']] = true;
+            }
             $stmtAud = $pdo->prepare('INSERT INTO auditoria (t, usr, op, det, ip, mac, region) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            foreach (array_slice($data['audit'], 0, 300) as $a) {
+            $insertedAud = 0;
+            foreach (array_reverse(array_slice($data['audit'], 0, 300)) as $a) {
                 if (!is_array($a)) continue;
+                $t   = (string)($a['t'] ?? '');
+                $usr = (string)($a['usr'] ?? '');
+                $op  = (string)($a['op'] ?? '');
+                $det = (string)($a['det'] ?? '');
+                $key = $t . '|' . $usr . '|' . $op . '|' . $det;
+                if (isset($existingAud[$key])) continue;
+                $existingAud[$key] = true;
                 $ip = (string)($a['ip'] ?? '');
                 $mac = (string)($a['mac'] ?? '');
                 $reg = (string)($a['region'] ?? '');
@@ -994,16 +1013,17 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     if ($reg === '__AUTO__') $reg = $clientInfo['region'];
                 }
                 $stmtAud->execute([
-                    (string)($a['t'] ?? ''),
-                    (string)($a['usr'] ?? ''),
-                    (string)($a['op'] ?? ''),
-                    (string)($a['det'] ?? ''),
+                    $t,
+                    $usr,
+                    $op,
+                    $det,
                     substr($ip, 0, 64),
                     substr($mac, 0, 64),
                     substr($reg, 0, 160),
                 ]);
+                $insertedAud++;
             }
-            $counts['audit'] = min(300, count($data['audit']));
+            $counts['audit'] = $insertedAud;
         }
 
         // 10. Alimentación
