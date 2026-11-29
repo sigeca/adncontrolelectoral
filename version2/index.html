@@ -9362,7 +9362,7 @@ function initDelegadosSelectors() {
               </span>
             </td>
             <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${escapeAttr(d.canton || '---')}</td>
-            <td class="p-3 whitespace-nowrap">${(() => { const ci = window.CIRC ? window.CIRC.circ(d.canton, d.parroquia) : null; return ci === 'NORTE' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Urbana 1 (Norte)</span>' : ci === 'SUR' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Urbana 2 (Sur)</span>' : ci === 'RURAL' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Rural</span>' : '<span class="text-slate-400">---</span>'; })()}</td>
+            <td class="p-3 whitespace-nowrap">${(() => { const ci = window.CIRC ? window.CIRC.circ(d.canton, d.parroquia, d.zona, d.recinto) : null; return ci === 'NORTE' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Urbana 1 (Norte)</span>' : ci === 'SUR' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Urbana 2 (Sur)</span>' : ci === 'RURAL' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Rural</span>' : '<span class="text-slate-400">---</span>'; })()}</td>
             <td class="p-3 text-slate-700">${escapeAttr(d.parroquia || '---')}</td>
             <td class="p-3 text-slate-600 whitespace-nowrap">${escapeAttr(d.zona || 'ZONA ÚNICA')}</td>
             <td class="p-3 font-semibold text-slate-800 min-w-[160px]">${escapeAttr(d.recinto || '---')}</td>
@@ -10285,7 +10285,7 @@ function initDelegadosSelectors() {
         const g = id => document.getElementById(id)?.value || '';
         const dig = g('stat-filter-dignidad'), can = g('stat-filter-canton'), par = g('stat-filter-parroquia'), rec = g('stat-filter-recinto');
         const z = g('circ-stat-filter-canton');
-        const okT = x => (todos(can) || N(x.canton) === N(can)) && (todos(par) || N(x.parroquia) === N(par)) && (todos(rec) || N(x.recinto) === N(rec)) && (!z || !window.CIRC || window.CIRC.circ(x.canton, x.parroquia) === z);
+        const okT = x => (todos(can) || N(x.canton) === N(can)) && (todos(par) || N(x.parroquia) === N(par)) && (todos(rec) || N(x.recinto) === N(rec)) && (!z || !window.CIRC || window.CIRC.circ(x.canton, x.parroquia, x.zona, x.recinto) === z);
         const actas = Object.values(AppState.actas || {}).filter(a => a && (!dig || a.dignidad === dig) && okT(a));
         const cands = (AppState.candidatos || []);
         const nomC = id => { const c = cands.find(x => x.id === id); return c ? (c.lista ? c.lista + ' · ' : '') + (c.nombre || id) : id; };
@@ -11302,10 +11302,27 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 "use strict";
 const N=v=>String(v==null?"":v).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();
 const CANTON="ESMERALDAS";
-const NORTE=["LUIS TELLO","LAS PALMAS","BARTOLOME RUIZ","BARTOLOME"],SUR=["5 DE AGOSTO","CINCO DE AGOSTO","SIMON PLATA TORRES","SIMON PLATA"],
+const PARR_5_AGOSTO=["5 DE AGOSTO","CINCO DE AGOSTO"],ZONAS_5_AGOSTO_SUR=["PROPICIA 1","PROPICIA 4"];
+const NORTE=["LUIS TELLO","LAS PALMAS","BARTOLOME RUIZ","BARTOLOME"],SUR=["SIMON PLATA TORRES","SIMON PLATA"],
  RURAL=["TACHINA","CAMARONES","SAN MATEO","VUELTA LARGA","TABIAZO","CARLOS CONCHA","CHINCA","MAJUA","MAHUA"];
-function circ(canton,parroquia){if(N(canton)!==CANTON)return null;const p=N(parroquia);if(!p)return null;
- if(p===CANTON)return "NORTE";if(NORTE.some(x=>p.includes(x)))return "NORTE";if(SUR.some(x=>p.includes(x)))return "SUR";if(RURAL.some(x=>p.includes(x)))return "RURAL";return null}
+function es5DeAgosto(p){return PARR_5_AGOSTO.some(x=>p.includes(x))}
+function zonaDe(canton,parroquia,zona,recinto){
+ const z=N(zona);if(z)return z;
+ const r=N(recinto);
+ if(r&&typeof AppState!=="undefined"&&Array.isArray(AppState.distributivo)){
+  const c=N(canton),p=N(parroquia);
+  const hit=AppState.distributivo.find(d=>d&&N(d.canton)===c&&N(d.parroquia)===p&&N(d.recinto)===r&&N(d.zona));
+  if(hit)return N(hit.zona);
+ }
+ return "";
+}
+function circ(canton,parroquia,zona,recinto){if(N(canton)!==CANTON)return null;const p=N(parroquia);if(!p)return null;
+ if(p===CANTON)return "NORTE";
+ if(es5DeAgosto(p)){const z=zonaDe(canton,parroquia,zona,recinto);return ZONAS_5_AGOSTO_SUR.includes(z)?"SUR":"NORTE"}
+ if(NORTE.some(x=>p.includes(x)))return "NORTE";if(SUR.some(x=>p.includes(x)))return "SUR";if(RURAL.some(x=>p.includes(x)))return "RURAL";return null}
+function circParroquiaMatch(parroquia,z){const p=N(parroquia);if(!z||!p)return true;
+ if(es5DeAgosto(p))return z==="NORTE"||z==="SUR";
+ return circ(CANTON,p)===z}
 window.CIRC={circ,N};
 
 /* [select de cantón, funciones que dibujan el módulo] */
@@ -11316,11 +11333,12 @@ const esEsm=id=>N(document.getElementById(id)?.value)===CANTON;
 /* Digitación: con Concejales Distrito Norte/Sur o Rurales la circunscripción solo admite la suya */
 const SOLO_DIG={CONCEJALES_DISTRITO_NORTE:"NORTE",CONCEJALES_DISTRITO_SUR:"SUR",CONCEJALES_RURALES:"RURAL",VOCALES_PARROQUIALES:"RURAL"};
 /* Reglas por módulo: selector de dignidad, de parroquia y dignidades con circunscripción fija */
-const REGLAS={"sel-canton":{dig:"sel-dignidad",par:"sel-parroquia",solo:SOLO_DIG},
+const REGLAS={"sel-canton":{dig:"sel-dignidad",par:"sel-parroquia",zona:"sel-zona",solo:SOLO_DIG},
  "dash-filter-canton":{dig:"dash-filter-dignidad",par:"dash-filter-parroquia",solo:{VOCALES_PARROQUIALES:"RURAL"},fn:"renderDashboard"},
  "stat-filter-canton":{dig:"stat-filter-dignidad",par:"stat-filter-parroquia",solo:{VOCALES_PARROQUIALES:"RURAL"},fn:"renderEstadisticasMedias",tab:"tab-estadisticas"},
  "incon-filter-canton":{dig:"incon-filter-dignidad",par:"incon-filter-parroquia",solo:{VOCALES_PARROQUIALES:"RURAL"},fn:"renderInconsistenciasModule",tab:"tab-inconsistencias"},
- "dhondt-filter-canton":{dig:"dhondt-filter-dignidad",par:"dhondt-filter-parroquia",solo:{VOCALES_PARROQUIALES:"RURAL"},fn:"renderDhondtModule",tab:"tab-dhondt"}};
+ "dhondt-filter-canton":{dig:"dhondt-filter-dignidad",par:"dhondt-filter-parroquia",solo:{VOCALES_PARROQUIALES:"RURAL"},fn:"renderDhondtModule",tab:"tab-dhondt"},
+ "filter-dist-canton":{par:"filter-dist-parroquia",solo:{},fn:"renderDistributivoTable"}};
 /* Aviso en los módulos de análisis cuando falta elegir la parroquia para Vocales */
 function avisoVocales(id){const R=REGLAS[id];if(!R||!R.tab)return;const tab=document.getElementById(R.tab),dg=document.getElementById(R.dig),pa=document.getElementById(R.par);if(!tab||!dg)return;
  let av=document.getElementById("aviso-vocales-"+R.tab);
@@ -11329,7 +11347,7 @@ function avisoVocales(id){const R=REGLAS[id];if(!R||!R.tab)return;const tab=docu
  const pv=pa?N(pa.value):"";const falta=dg.value==="VOCALES_PARROQUIALES"&&(!pv||pv==="TODOS"||pv==="TODAS");
  av.innerHTML='<i class="fa-solid fa-hand-pointer mr-1"></i> Seleccione la <strong>parroquia</strong> para ver los candidatos a <strong>Vocales de Juntas Parroquiales</strong>. Solo se mostrarán las listas de la junta parroquial elegida.';
  av.style.display=falta?"":"none"}
-function bloqueoDig(s,id){const R=REGLAS[id];const fija=R&&R.solo[document.getElementById(R.dig)?.value];
+function bloqueoDig(s,id){const R=REGLAS[id];const fija=R&&R.dig&&R.solo[document.getElementById(R.dig)?.value];
  Array.from(s.options).forEach(o=>{const ok=!fija||o.value===fija;o.disabled=!ok;o.hidden=!ok});
  if(fija){if(s.value!==fija){s.value=fija;s.dataset.fija="1";return true}s.dataset.fija="1";return false}
  if(s.dataset.fija){delete s.dataset.fija;if(s.value){s.value="";return true}}return false}
@@ -11337,19 +11355,28 @@ function valor(id){const s=document.getElementById("circ-"+id);if(!s)return "";
  if(!esEsm(id)){if(s.value)s.value="";s.disabled=true;if(REGLAS[id])Array.from(s.options).forEach(o=>{o.disabled=false;o.hidden=false});return ""}
  s.disabled=false;if(REGLAS[id]&&bloqueoDig(s,id))setTimeout(()=>filtrarParroquias(id),0);return s.value}
 CIRC.valor=valor;
-CIRC.filtrar=(id,rows)=>{const z=valor(id);return z?rows.filter(x=>x&&circ(x.canton,x.parroquia)===z):rows};
-function swap(z,fn,self,args){const A=AppState.actas,D=AppState.distributivo,G=AppState.delegados,k=x=>x&&circ(x.canton,x.parroquia)===z;
+CIRC.filtrar=(id,rows)=>{const z=valor(id);return z?rows.filter(x=>x&&circ(x.canton,x.parroquia,x.zona,x.recinto)===z):rows};
+function swap(z,fn,self,args){const A=AppState.actas,D=AppState.distributivo,G=AppState.delegados,k=x=>x&&circ(x.canton,x.parroquia,x.zona,x.recinto)===z;
  window.__CIRC_SWAP=(window.__CIRC_SWAP||0)+1;
  try{const fa={};Object.keys(A).forEach(key=>{if(k(A[key]))fa[key]=A[key]});AppState.actas=fa;AppState.distributivo=D.filter(k);AppState.delegados=G.filter(k);return fn.apply(self,args)}
  finally{AppState.actas=A;AppState.distributivo=D;AppState.delegados=G;window.__CIRC_SWAP--}}
 
-/* digitación: la circunscripción acota la lista de parroquias */
+/* digitación: la circunscripción acota la lista de parroquias y zonas (5 de Agosto) */
+function filtrarZonas(id){id=id||"sel-canton";const R=REGLAS[id];const sz=R&&R.zona&&document.getElementById(R.zona),sp=R&&document.getElementById(R.par);
+ if(!sz||!sp)return;const z=valor(id),p=N(sp.value);
+ const todas=o=>!o.value||N(o.value)==="TODOS"||N(o.value)==="TODAS";
+ const filtrar=(esEsm(id)&&z&&es5DeAgosto(p));
+ Array.from(sz.options).forEach(o=>{if(todas(o)||!filtrar){o.hidden=false;o.disabled=false;return}
+  const ok=circ(CANTON,p,o.value)===z;o.hidden=!ok;o.disabled=!ok});
+ const cur=sz.options[sz.selectedIndex];
+ if(filtrar&&cur&&!todas(cur)&&cur.disabled){sz.value="";if(id==="sel-canton"&&typeof window.onZonaChange==="function")window.onZonaChange()}}
+
 function filtrarParroquias(id){id=id||"sel-canton";const R=REGLAS[id];const sp=R&&document.getElementById(R.par);if(!sp)return;const z=valor(id);
  const todas=o=>!o.value||N(o.value)==="TODOS"||N(o.value)==="TODAS";
- Array.from(sp.options).forEach(o=>{if(todas(o)){o.hidden=false;o.disabled=false;return}const ok=!z||circ(CANTON,o.value)===z;o.hidden=!ok;o.disabled=!ok});
+ Array.from(sp.options).forEach(o=>{if(todas(o)){o.hidden=false;o.disabled=false;return}const ok=!z||circParroquiaMatch(o.value,z);o.hidden=!ok;o.disabled=!ok});
  const cur=sp.options[sp.selectedIndex];if(z&&cur&&!todas(cur)&&cur.disabled){const t=Array.from(sp.options).find(todas);sp.value=t?t.value:"";
   if(id==="sel-canton"){if(typeof window.onParroquiaChange==="function")window.onParroquiaChange()}else sp.dispatchEvent(new Event("change",{bubbles:true}))}
- avisoVocales(id)}
+ filtrarZonas(id);avisoVocales(id)}
 
 function addFiltro(selId,fns){const sel=document.getElementById(selId);if(!sel||document.getElementById("circ-"+selId))return;
  const s=document.createElement("select");s.id="circ-"+selId;s.className=sel.className;s.disabled=true;s.title="Disponible al seleccionar el cantón Esmeraldas";
@@ -11370,7 +11397,8 @@ function start(){FILTROS.forEach(([id,f])=>addFiltro(id,f));
    if(s&&s.value!==antes&&typeof window[R.fn]==="function")window[R.fn]();avisoVocales(k)},0));
   document.getElementById(R.par)?.addEventListener("change",()=>setTimeout(()=>avisoVocales(k),0));
   const f=window[R.fn];if(typeof f==="function"&&!f.__aviso){const w=function(){const r=f.apply(this,arguments);try{avisoVocales(k)}catch(e){}return r};w.__aviso=1;Object.keys(f).forEach(x=>w[x]=f[x]);window[R.fn]=w}});
- ["onParroquiaChange","onCantonChange"].forEach(n=>{const f=window[n];if(typeof f!=="function"||f.__circ)return;const w=function(){const r=f.apply(this,arguments);if(n==="onCantonChange")setTimeout(filtrarParroquias,0);return r};w.__circ=1;window[n]=w});
+ ["onParroquiaChange","onCantonChange"].forEach(n=>{const f=window[n];if(typeof f!=="function"||f.__circ)return;const w=function(){const r=f.apply(this,arguments);if(n==="onCantonChange")setTimeout(()=>filtrarParroquias("sel-canton"),0);if(n==="onParroquiaChange")setTimeout(()=>filtrarZonas("sel-canton"),0);return r};w.__circ=1;window[n]=w});
+ if(typeof window.onDistributivoFilterCantonChange==="function"&&!window.onDistributivoFilterCantonChange.__circ){const f=window.onDistributivoFilterCantonChange;const w=function(){const r=f.apply(this,arguments);setTimeout(()=>filtrarParroquias("filter-dist-canton"),0);return r};w.__circ=1;window.onDistributivoFilterCantonChange=w}
  setInterval(()=>{if(!document.hidden)FILTROS.forEach(([id])=>valor(id))},1500)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(start,300));else setTimeout(start,300);
 })();
@@ -11454,7 +11482,7 @@ function candsPara(dig,canton,parroquia){
  return all.filter(c=>N(c.dignidad)===dig)}
 
 function dignidadesMesa(d){
- const c=N(d.canton),p=N(d.parroquia);const circ=(window.CIRC&&window.CIRC.circ)?window.CIRC.circ(d.canton,d.parroquia):null;
+ const c=N(d.canton),p=N(d.parroquia);const circ=(window.CIRC&&window.CIRC.circ)?window.CIRC.circ(d.canton,d.parroquia,d.zona,d.recinto):null;
  const out=[];
  DIGS.forEach(dig=>{
   if(c==="ESMERALDAS"){
@@ -12291,7 +12319,7 @@ function rellenar(wb,rows,nombre){const n=nombre||wb.SheetNames[0],old=wb.Sheets
 const fecha=()=>new Date().toISOString().slice(0,10);
 
 /* Filas en formato de cada plantilla */
-const _N=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();const _todos=v=>!v||/^TOD(O|A)S?$/.test(_N(v));const _cz=(id,d)=>{const z=document.getElementById("circ-"+id)?.value;return !z||!window.CIRC||window.CIRC.circ(d.canton,d.parroquia)===z};
+const _N=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();const _todos=v=>!v||/^TOD(O|A)S?$/.test(_N(v));const _cz=(id,d)=>{const z=document.getElementById("circ-"+id)?.value;return !z||!window.CIRC||window.CIRC.circ(d.canton,d.parroquia,d.zona,d.recinto)===z};
 const distFiltrado=()=>{const c=document.getElementById("filter-dist-canton")?.value,pa=document.getElementById("filter-dist-parroquia")?.value,q=(document.getElementById("filter-mesas-search")?.value||"").toLowerCase().trim();
  return (AppState.distributivo||[]).filter(d=>(_todos(c)||_N(d.canton)===_N(c))&&(_todos(pa)||_N(d.parroquia)===_N(pa))&&(!q||`${d.canton} ${d.parroquia} ${d.zona||""} ${d.recinto}`.toLowerCase().includes(q))&&_cz("filter-dist-canton",d))};
 const filasDistributivo=(L)=>(L||AppState.distributivo||[]).map(d=>({CANTON:d.canton||"",PARROQUIA:d.parroquia||"",ZONA:d.zona||"",RECINTO:d.recinto||"",
