@@ -501,6 +501,20 @@ function loadAllFromDb(PDO $pdo): array
     ];
 }
 
+function deleteExplicitKeys(PDO $pdo, string $table, string $column, $deletedList, array $keepMap = []): void
+{
+    if (!is_array($deletedList) || count($deletedList) === 0) {
+        return;
+    }
+    $delStmt = $pdo->prepare("DELETE FROM `{$table}` WHERE `{$column}` = ?");
+    foreach ($deletedList as $k) {
+        $k = (string)$k;
+        if ($k !== '' && !isset($keepMap[$k])) {
+            $delStmt->execute([$k]);
+        }
+    }
+}
+
 function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
 {
     ensureSchema($pdo);
@@ -544,14 +558,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':er' => (int)($d['electores_recinto'] ?? 0),
                 ]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT ubicacion_hash FROM distributivo')->fetchAll(PDO::FETCH_COLUMN);
-                $delStmt = $pdo->prepare('DELETE FROM distributivo WHERE ubicacion_hash = ?');
-                foreach ($existing as $eh) {
-                    if (!isset($hashes[$eh])) {
-                        $delStmt->execute([$eh]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_dist']) && is_array($data['deleted_dist'])) {
+                deleteExplicitKeys($pdo, 'distributivo', 'ubicacion_hash', $data['deleted_dist'], $hashes);
             }
             $counts['dist'] = count($hashes);
         }
@@ -610,14 +618,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     }
                 }
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT id FROM candidatos')->fetchAll(PDO::FETCH_COLUMN);
-                $delCand = $pdo->prepare('DELETE FROM candidatos WHERE id = ?');
-                foreach ($existing as $eid) {
-                    if (!isset($candIds[$eid])) {
-                        $delCand->execute([$eid]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_cand']) && is_array($data['deleted_cand'])) {
+                deleteExplicitKeys($pdo, 'candidatos', 'id', $data['deleted_cand'], $candIds);
             }
             $counts['cand'] = count($candIds);
         }
@@ -667,14 +669,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':fec'  => $d['fecha'] ?? null,
                 ]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT id FROM delegados')->fetchAll(PDO::FETCH_COLUMN);
-                $delStmt = $pdo->prepare('DELETE FROM delegados WHERE id = ?');
-                foreach ($existing as $eid) {
-                    if (!isset($delIds[$eid])) {
-                        $delStmt->execute([$eid]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_deleg']) && is_array($data['deleted_deleg'])) {
+                deleteExplicitKeys($pdo, 'delegados', 'id', $data['deleted_deleg'], $delIds);
             }
             $counts['deleg'] = count($delIds);
         }
@@ -769,24 +765,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     }
                 }
             }
-            if ($allowDeletes) {
-                if (isset($data['deleted_actas']) && is_array($data['deleted_actas'])) {
-                    $delAct = $pdo->prepare('DELETE FROM actas WHERE acta_key = ?');
-                    foreach ($data['deleted_actas'] as $dk) {
-                        $dk = (string)$dk;
-                        if ($dk !== '' && !isset($actKeys[$dk])) {
-                            $delAct->execute([$dk]);
-                        }
-                    }
-                } else {
-                    $existing = $pdo->query('SELECT acta_key FROM actas')->fetchAll(PDO::FETCH_COLUMN);
-                    $delAct = $pdo->prepare('DELETE FROM actas WHERE acta_key = ?');
-                    foreach ($existing as $ek) {
-                        if (!isset($actKeys[$ek])) {
-                            $delAct->execute([$ek]);
-                        }
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_actas']) && is_array($data['deleted_actas'])) {
+                deleteExplicitKeys($pdo, 'actas', 'acta_key', $data['deleted_actas'], $actKeys);
             }
             $counts['actas'] = count($actKeys);
         }
@@ -845,14 +825,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':pay' => json_encode($rCopy, JSON_UNESCAPED_UNICODE),
                 ]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT resp_key FROM respaldos')->fetchAll(PDO::FETCH_COLUMN);
-                $delResp = $pdo->prepare('DELETE FROM respaldos WHERE resp_key = ?');
-                foreach ($existing as $ek) {
-                    if (!isset($respKeys[$ek])) {
-                        $delResp->execute([$ek]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_resp']) && is_array($data['deleted_resp'])) {
+                deleteExplicitKeys($pdo, 'respaldos', 'resp_key', $data['deleted_resp'], $respKeys);
             }
             $counts['resp'] = count($respKeys);
         }
@@ -899,14 +873,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                     ':obs' => $p['observaciones'] ?? null,
                 ]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT delegado_id FROM pagos')->fetchAll(PDO::FETCH_COLUMN);
-                $delPag = $pdo->prepare('DELETE FROM pagos WHERE delegado_id = ?');
-                foreach ($existing as $eid) {
-                    if (!isset($pagIds[$eid])) {
-                        $delPag->execute([$eid]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_pagos']) && is_array($data['deleted_pagos'])) {
+                deleteExplicitKeys($pdo, 'pagos', 'delegado_id', $data['deleted_pagos'], $pagIds);
             }
             $counts['pagos'] = count($pagIds);
         }
@@ -1035,14 +1003,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                 $alimKeys[$ak] = true;
                 $stmtAlim->execute([$ak, json_encode($av, JSON_UNESCAPED_UNICODE)]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT item_key FROM alimentacion')->fetchAll(PDO::FETCH_COLUMN);
-                $delAlim = $pdo->prepare('DELETE FROM alimentacion WHERE item_key = ?');
-                foreach ($existing as $ek) {
-                    if (!isset($alimKeys[$ek])) {
-                        $delAlim->execute([$ek]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_alim']) && is_array($data['deleted_alim'])) {
+                deleteExplicitKeys($pdo, 'alimentacion', 'item_key', $data['deleted_alim'], $alimKeys);
             }
             $counts['alim'] = count($alimKeys);
         }
@@ -1056,14 +1018,8 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                 $notifKeys[$nk] = true;
                 $stmtNotif->execute([$nk, json_encode($nv, JSON_UNESCAPED_UNICODE)]);
             }
-            if ($allowDeletes) {
-                $existing = $pdo->query('SELECT notif_key FROM notificaciones')->fetchAll(PDO::FETCH_COLUMN);
-                $delNotif = $pdo->prepare('DELETE FROM notificaciones WHERE notif_key = ?');
-                foreach ($existing as $ek) {
-                    if (!isset($notifKeys[$ek])) {
-                        $delNotif->execute([$ek]);
-                    }
-                }
+            if ($allowDeletes && isset($data['deleted_notif']) && is_array($data['deleted_notif'])) {
+                deleteExplicitKeys($pdo, 'notificaciones', 'notif_key', $data['deleted_notif'], $notifKeys);
             }
             $counts['notif'] = count($notifKeys);
         }

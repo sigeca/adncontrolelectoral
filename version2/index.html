@@ -329,11 +329,6 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
               <span class="hidden sm:inline">Localhost</span>
             </button>
 
-            <button onclick="openBackupModal()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition" title="Guardar o cargar respaldo JSON">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span class="hidden sm:inline">Respaldo</span>
-            </button>
-
             <button onclick="saveCurrentHtmlFile()" class="px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition" title="Descargar como archivo HTML completo e independiente">
               <i class="fa-solid fa-file-code"></i>
               <span class="hidden sm:inline">Guardar HTML</span>
@@ -393,31 +388,16 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
         </div>
 
         <p class="text-xs text-slate-500 leading-relaxed">
-          Para garantizar la persistencia de sus datos en servidores locales (<strong>Localhost</strong>) o navegadores cerrados, puede descargar un archivo <strong>JSON</strong> o restaurar un archivo guardado previamente.
+          Los datos se gestionan directamente en la base de datos del servidor. Los respaldos y restauraciones en formato <strong>JSON</strong> están deshabilitados para evitar sobrescrituras involuntarias.
         </p>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+        <div class="grid grid-cols-1 gap-3 pt-2">
           <button onclick="saveCurrentHtmlFile()" class="p-3 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-xl text-left transition flex flex-col justify-between group">
             <div class="text-violet-700 font-bold text-xs flex items-center gap-1.5 mb-1">
               <i class="fa-solid fa-file-code"></i> Guardar HTML
             </div>
-            <div class="text-[11px] text-slate-600">Descarga un archivo <code class="text-violet-700 font-mono">.html</code> con todos los datos integrados.</div>
+            <div class="text-[11px] text-slate-600">Descarga un archivo <code class="text-violet-700 font-mono">.html</code> de solo lectura con los datos integrados.</div>
           </button>
-
-          <button onclick="exportToJsonBackup()" class="p-3 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-xl text-left transition flex flex-col justify-between group">
-            <div class="text-brand-600 font-bold text-xs flex items-center gap-1.5 mb-1">
-              <i class="fa-solid fa-download"></i> Respaldo JSON
-            </div>
-            <div class="text-[11px] text-slate-600">Guarda actas, mesas y candidatos en formato <code class="text-brand-700 font-mono">.json</code>.</div>
-          </button>
-
-          <label class="p-3 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl text-left transition flex flex-col justify-between cursor-pointer group">
-            <div class="text-emerald-700 font-bold text-xs flex items-center gap-1.5 mb-1">
-              <i class="fa-solid fa-upload"></i> Restaurar JSON
-            </div>
-            <div class="text-[11px] text-slate-600">Cargue un archivo <code class="text-emerald-800 font-mono">.json</code> para recuperar el conteo.</div>
-            <input type="file" id="json-backup-input" accept=".json" class="hidden" onchange="importFromJsonBackup(event)">
-          </label>
         </div>
 
         <div class="flex justify-end pt-2">
@@ -544,10 +524,7 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
           </div>
         </div>
 
-        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
-          <button onclick="exportToJsonBackup()" class="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1">
-            <i class="fa-solid fa-download"></i> Descargar respaldo JSON antes de continuar
-          </button>
+        <div class="flex justify-end items-center pt-2 border-t border-slate-100">
           <button onclick="closeEncerarModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition">
             Cancelar
           </button>
@@ -3240,9 +3217,6 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
         <span id="sync-badge" class="inline-flex items-center gap-1.5 text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Servidor Local / Sincronización Lista
         </span>
-        <button onclick="openBackupModal()" class="text-brand-600 hover:underline font-bold">
-          <i class="fa-solid fa-database mr-1"></i> Respaldar Base de Datos
-        </button>
       </div>
     </div>
   </footer>
@@ -10885,61 +10859,12 @@ function initDelegadosSelectors() {
     }
 
     function exportToJsonBackup() {
-      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); return; }
-      const dataToExport = {
-        version: "2.0",
-        fecha_exportacion: new Date().toISOString(),
-        actas: AppState.actas,
-        candidatos: AppState.candidatos,
-        delegados: AppState.delegados,
-        distributivo: AppState.distributivo
-      };
-
-      const blob = new Blob([JSON.stringify(dataToExport, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.href = url;
-      downloadAnchor.download = `Respaldo_Conteo_Electoral_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
-      URL.revokeObjectURL(url);
-
-      showToast("Copia de seguridad local (JSON) descargada con éxito", "success");
-      closeBackupModal();
+      showToast("Los respaldos JSON están deshabilitados: los datos se gestionan directamente en la base de datos.", "info");
     }
 
     function importFromJsonBackup(e) {
-      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); if (e && e.target) e.target.value = ""; return; }
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          const parsed = JSON.parse(evt.target.result);
-          if (parsed.distributivo && parsed.candidatos) {
-            AppState.distributivo = parsed.distributivo;
-            AppState.candidatos = parsed.candidatos;
-            if (parsed.delegados) AppState.delegados = parsed.delegados;
-            if (parsed.actas) AppState.actas = parsed.actas;
-
-            saveAppState();
-            initTab1Selectors();
-            renderDistributivoTable();
-            renderCandidatosModule();
-            renderDelegadosTable();
-            showToast("¡Base de datos y actas restauradas exitosamente!", "success");
-            closeBackupModal();
-          } else {
-            showToast("Estructura de JSON no compatible.", "error");
-          }
-        } catch (err) {
-          console.error(err);
-          showToast("Error al procesar el archivo JSON.", "error");
-        }
-      };
-      reader.readAsText(file);
+      if (e && e.target) e.target.value = "";
+      showToast("La restauración desde JSON está deshabilitada: los datos se gestionan directamente en la base de datos.", "info");
     }
 
     function saveCurrentHtmlFile() {
@@ -12722,12 +12647,17 @@ async function processPhotos(){const S=src(),objs=[];[S.actas,S.resp].forEach(m=
    if(cur[0]===v)window.currentActaFotoData=r;if(cur[1]===v)window.currentBorradorFotoData=r}}}}}
 
 /* ---------- escritura ---------- */
-const LAST_HASH={};let LAST_ACTAS_KEYS=new Set(),LAST_USERS_MAP=new Map(),LAST_AUDIT_KEYS=new Set();
+const LAST_HASH={};let LAST_COL_KEYS={},LAST_USERS_MAP=new Map(),LAST_AUDIT_KEYS=new Set();
 const auditKeyOf=a=>a&&typeof a==="object"?[a.t||"",a.usr||"",a.op||"",a.det||""].join("|"):"";
+const extractCollectionKeys=(k,val)=>{
+ if(k==="cand"||k==="deleg")return new Set((Array.isArray(val)?val:[]).map(x=>x&&x.id!=null?String(x.id):"").filter(Boolean));
+ return new Set(Object.keys((val&&typeof val==="object")?val:{}));
+};
+const TRACKED_DEL_COLS=["actas","resp","pagos","alim","notif","cand","deleg"];
 function snapshotMysqlHashes(S){
  S=S||src();
  Object.keys(LISTS).forEach(k=>{try{LAST_HASH[k]=JSON.stringify(S[k])}catch(e){}});
- try{LAST_ACTAS_KEYS=new Set(Object.keys((S&&S.actas)||{}) )}catch(e){LAST_ACTAS_KEYS=new Set()}
+ TRACKED_DEL_COLS.forEach(k=>{try{LAST_COL_KEYS[k]=extractCollectionKeys(k,S&&S[k])}catch(e){LAST_COL_KEYS[k]=new Set()}});
  try{
   const um=new Map();
   (Array.isArray(S&&S.users)?S.users:[]).forEach(u=>{if(u&&u.id!=null)try{um.set(String(u.id),JSON.stringify(u))}catch(e){}});
@@ -12792,18 +12722,24 @@ async function pushMysql(){
    }
   });
   if(!pushedKeys.length){setStatus("ok");return}
-  if(Object.prototype.hasOwnProperty.call(payload,"actas")){
-   const curKeys=new Set(Object.keys(S.actas||{}));
-   payload.deleted_actas=Array.from(LAST_ACTAS_KEYS).filter(k=>!curKeys.has(k));
-  }
+  TRACKED_DEL_COLS.forEach(k=>{
+   if(Object.prototype.hasOwnProperty.call(payload,k)){
+    const curKeys=extractCollectionKeys(k,S[k]);
+    const prev=LAST_COL_KEYS[k]||new Set();
+    const del=Array.from(prev).filter(x=>!curKeys.has(x));
+    if(del.length)payload["deleted_"+k]=del;
+   }
+  });
   setStatus("saving");
   const r=await apiFetch("sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const j=await r.json().catch(()=>null);
   if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||("HTTP "+r.status));
   pushedKeys.forEach(k=>{LAST_HASH[k]=pushedHashes[k]});
-  if(Object.prototype.hasOwnProperty.call(payload,"actas")){
-   LAST_ACTAS_KEYS=new Set(Object.keys(S.actas||{}));
-  }
+  TRACKED_DEL_COLS.forEach(k=>{
+   if(Object.prototype.hasOwnProperty.call(payload,k)){
+    LAST_COL_KEYS[k]=extractCollectionKeys(k,S[k]);
+   }
+  });
   if(pushedKeys.includes("users")){
    const um=new Map();
    (Array.isArray(S.users)?S.users:[]).forEach(u=>{if(u&&u.id!=null)try{um.set(String(u.id),JSON.stringify(u))}catch(e){}});
@@ -14024,7 +13960,7 @@ async function render(){const m=document.getElementById("modal-versiones");if(!m
  ${HIST.map(([v,f,c,d])=>`<tr style="border-top:1px solid #e2e8f0;${v===APP_VERSION?"background:#ecfdf5":""}"><td style="padding:8px;font-weight:900;white-space:nowrap">v${v}${v===APP_VERSION?' <span style="background:#059669;color:#fff;border-radius:999px;padding:1px 7px;font-size:9px">ACTUAL</span>':""}</td><td style="padding:8px;white-space:nowrap;color:#475569">${esc(f)}</td><td style="padding:8px">${esc(d)}</td><td style="padding:8px;font-family:monospace;font-size:10px;color:#94a3b8">${esc(c)}</td></tr>`).join("")}</tbody></table>`;return}
 }
 /* botón en la barra superior */
-function boton(){if(document.getElementById("btn-versiones"))return;const ref=document.querySelector('button[onclick="openBackupModal()"]');if(!ref)return;
+function boton(){if(document.getElementById("btn-versiones"))return;const ref=document.querySelector('header button[onclick="saveCurrentHtmlFile()"]')||document.querySelector('button[onclick="openBackupModal()"]');if(!ref)return;
  const b=document.createElement("button");b.id="btn-versiones";b.type="button";b.onclick=()=>abrirVersiones();b.title="Historial de versiones de la aplicación";
  b.className="px-3 py-1.5 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition";b.style.background="#4338ca";
  b.innerHTML='<i class="fa-solid fa-clock-rotate-left"></i><span class="hidden sm:inline">Versiones</span><span style="background:rgba(255,255,255,.2);border-radius:6px;padding:0 5px;font-size:10px">v'+APP_VERSION+'</span>';
