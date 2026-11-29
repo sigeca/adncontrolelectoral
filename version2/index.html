@@ -7029,8 +7029,39 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       };
     }
 
+    function getActaOrRespaldoByKey(key) {
+      const a = AppState.actas && AppState.actas[key];
+      const r = AppState.respaldos && AppState.respaldos[key];
+      if (a) {
+        if (r && (!a.fotoActa || !a.fotoBorrador)) {
+          return Object.assign({}, a, { fotoActa: a.fotoActa || r.fotoActa || null, fotoBorrador: a.fotoBorrador || r.fotoBorrador || null });
+        }
+        return a;
+      }
+      if (!r) return null;
+      const parts = String(key || '').split('__');
+      const zonaRec = (AppState.distributivo || []).find(d =>
+        normalizeStr(d.canton) === normalizeStr(r.canton || parts[1] || '') &&
+        normalizeStr(d.parroquia) === normalizeStr(r.parroquia || parts[2] || '') &&
+        normalizeStr(d.recinto) === normalizeStr(r.recinto || parts[3] || '')
+      );
+      return {
+        key,
+        dignidad: r.dignidad || parts[0] || '',
+        canton: r.canton || parts[1] || '',
+        parroquia: r.parroquia || parts[2] || '',
+        zona: r.zona || (zonaRec ? zonaRec.zona : 'ZONA ÚNICA'),
+        recinto: r.recinto || parts[3] || '',
+        mesa: r.mesa || parts[4] || '',
+        fotoActa: r.fotoActa || null,
+        fotoBorrador: r.fotoBorrador || null,
+        diferencia: 0,
+        _soloRespaldo: true
+      };
+    }
+
     function irADigitarActaInconsistente(key) {
-      const a = AppState.actas[key];
+      const a = getActaOrRespaldoByKey(key);
       if (!a) {
         showToast("No se encontró el acta seleccionada.", "error");
         return;
@@ -7060,7 +7091,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
     }
 
     function irAFotoDeActa(key, mode) {
-      const a = AppState.actas[key];
+      const a = getActaOrRespaldoByKey(key);
       if (!a) return;
 
       window.currentActaFotoData = a.fotoActa || null;
@@ -11715,7 +11746,17 @@ function opciones(id,vals,lab){const s=document.getElementById(id);if(!s)return;
  s.innerHTML=first+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab(v):v)}</option>`).join("");s.value=vals.includes(cur)?cur:""}
 const tiene=v=>!!(v&&String(v).length>5);
 function lista(){
- const v=id=>document.getElementById(id)?.value||"";const all=Object.values(AppState.actas||{}).filter(a=>a&&a.mesa);
+ const v=id=>document.getElementById(id)?.value||"";
+ const map=new Map();
+ Object.entries(AppState.actas||{}).forEach(([k,a])=>{if(a&&a.mesa){const ak=a.key||k;map.set(ak,Object.assign({},a,{key:ak}))}});
+ Object.entries(AppState.respaldos||{}).forEach(([k,r])=>{
+  if(!r||(!tiene(r.fotoActa)&&!tiene(r.fotoBorrador)))return;
+  if(map.has(k)){const a=map.get(k);if(!tiene(a.fotoActa)&&tiene(r.fotoActa))a.fotoActa=r.fotoActa;if(!tiene(a.fotoBorrador)&&tiene(r.fotoBorrador))a.fotoBorrador=r.fotoBorrador;return}
+  const p=String(k||"").split("__");
+  const item={key:k,dignidad:r.dignidad||p[0]||"",canton:r.canton||p[1]||"",parroquia:r.parroquia||p[2]||"",zona:r.zona||"",recinto:r.recinto||p[3]||"",mesa:r.mesa||p[4]||"",fotoActa:r.fotoActa||null,fotoBorrador:r.fotoBorrador||null,timestamp:r.timestamp||null,_soloRespaldo:true};
+  if(item.mesa)map.set(k,item);
+ });
+ const all=Array.from(map.values());
  const uniq=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>String(a).localeCompare(b));
  opciones("repo-f-dig",Object.keys(DIG).filter(d=>all.some(a=>a.dignidad===d)),d=>DIG[d]);
  opciones("repo-f-canton",uniq(all.map(a=>a.canton)));
@@ -11751,7 +11792,7 @@ function render(){
     <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap">${esc(DIG[a.dignidad]||a.dignidad)}</span></div>
    <div class="grid grid-cols-2 gap-2">${miniatura(a.fotoActa,"Oficial","bg-brand-600/90")}${miniatura(a.fotoBorrador,"Borrador","bg-amber-600/90")}</div>
    <div class="flex flex-wrap gap-1 text-[9px] font-bold">
-    <span class="px-1.5 py-0.5 rounded ${a.cuadrada?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-800"}">${a.cuadrada?"Cuadrada":a.incons_firma?"Inconsistente por firmas":"Inconsistente"}${a.diferencia?` (${a.diferencia>0?"+":""}${a.diferencia})`:""}</span>
+    ${a._soloRespaldo?`<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Solo respaldo gráfico</span>`:`<span class="px-1.5 py-0.5 rounded ${a.cuadrada?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-800"}">${a.cuadrada?"Cuadrada":a.incons_firma?"Inconsistente por firmas":"Inconsistente"}${a.diferencia?` (${a.diferencia>0?"+":""}${a.diferencia})`:""}</span>`}
     ${a.cuadrada?`<span class="px-1.5 py-0.5 rounded ${a.firmas_completas?"bg-indigo-100 text-indigo-800":"bg-amber-100 text-amber-800"}">${a.firmas_completas?"Firmas completas":"Firmas sin confirmar"}</span>`:""}
     ${a.no_coincide?`<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white" title="${esc(a.no_coincide_obs||"")}"><i class="fa-solid fa-not-equal mr-0.5"></i>Oficial ≠ borrador</span>`:""}
     ${a.simulacro?`<span class="px-1.5 py-0.5 rounded bg-amber-300 text-slate-900">Simulacro</span>`:""}</div>
