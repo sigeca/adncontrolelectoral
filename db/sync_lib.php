@@ -690,11 +690,21 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
                 }
             }
             if ($allowDeletes) {
-                $existing = $pdo->query('SELECT acta_key FROM actas')->fetchAll(PDO::FETCH_COLUMN);
-                $delAct = $pdo->prepare('DELETE FROM actas WHERE acta_key = ?');
-                foreach ($existing as $ek) {
-                    if (!isset($actKeys[$ek])) {
-                        $delAct->execute([$ek]);
+                if (isset($data['deleted_actas']) && is_array($data['deleted_actas'])) {
+                    $delAct = $pdo->prepare('DELETE FROM actas WHERE acta_key = ?');
+                    foreach ($data['deleted_actas'] as $dk) {
+                        $dk = (string)$dk;
+                        if ($dk !== '' && !isset($actKeys[$dk])) {
+                            $delAct->execute([$dk]);
+                        }
+                    }
+                } else {
+                    $existing = $pdo->query('SELECT acta_key FROM actas')->fetchAll(PDO::FETCH_COLUMN);
+                    $delAct = $pdo->prepare('DELETE FROM actas WHERE acta_key = ?');
+                    foreach ($existing as $ek) {
+                        if (!isset($actKeys[$ek])) {
+                            $delAct->execute([$ek]);
+                        }
                     }
                 }
             }

@@ -12736,7 +12736,13 @@ async function processPhotos(){const S=src(),objs=[];[S.actas,S.resp].forEach(m=
    if(cur[0]===v)window.currentActaFotoData=r;if(cur[1]===v)window.currentBorradorFotoData=r}}}}}
 
 /* ---------- escritura ---------- */
-function schedule(){if((!db&&!mysqlMode)||readOnly)return;clearTimeout(timer);timer=setTimeout(push,600)}
+const LAST_HASH={};let LAST_ACTAS_KEYS=new Set();
+function snapshotMysqlHashes(S){
+ S=S||src();
+ Object.keys(LISTS).forEach(k=>{try{LAST_HASH[k]=JSON.stringify(S[k])}catch(e){}});
+ try{LAST_ACTAS_KEYS=new Set(Object.keys((S&&S.actas)||{}) )}catch(e){LAST_ACTAS_KEYS=new Set()}
+}
+function schedule(){if((!db&&!mysqlMode)||readOnly)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;push()},600)}
 async function apiFetch(action,opts){
  const p=String(location.pathname||"");
  const rootApi=/\/version2(?:\/|$)/i.test(p)?(p.replace(/\/version2(?:\/.*)?$/i,"").replace(/\/+$/,"")+"/api.php"):mysqlApiBase;
@@ -12754,14 +12760,28 @@ async function pushMysql(){
  if(pushing){again=true;return}
  pushing=true;let ok=true;
  try{
-  setStatus("saving");
   await processPhotos();
   const S=src();
-  const payload={dist:S.dist,cand:S.cand,deleg:S.deleg,actas:S.actas,resp:S.resp,pagos:S.pagos,tarifas:S.tarifas,alim:S.alim,notif:S.notif,users:S.users,audit:S.audit};
+  const payload={},pushedKeys=[],pushedHashes={};
+  Object.keys(LISTS).forEach(k=>{
+   let s="";try{s=JSON.stringify(S[k])}catch(e){return}
+   if(LAST_HASH[k]!==s){payload[k]=S[k];pushedKeys.push(k);pushedHashes[k]=s}
+  });
+  if(!pushedKeys.length){setStatus("ok");return}
+  if(Object.prototype.hasOwnProperty.call(payload,"actas")){
+   const curKeys=new Set(Object.keys(S.actas||{}));
+   payload.deleted_actas=Array.from(LAST_ACTAS_KEYS).filter(k=>!curKeys.has(k));
+  }
+  setStatus("saving");
   const r=await apiFetch("sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const j=await r.json().catch(()=>null);
   if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||("HTTP "+r.status));
- }catch(e){ok=false;console.warn("mysql sync push",e);setStatus("error");setTimeout(schedule,5000)}
+  pushedKeys.forEach(k=>{LAST_HASH[k]=pushedHashes[k]});
+  if(Object.prototype.hasOwnProperty.call(payload,"actas")){
+   LAST_ACTAS_KEYS=new Set(Object.keys(S.actas||{}));
+  }
+  lastMysqlSig="";
+ }catch(e){ok=false;console.warn("mysql sync push",e);toast("Error al guardar en el servidor: "+(e&&e.message?e.message:"sin conexión"),"error");setStatus("error");setTimeout(schedule,5000)}
  finally{pushing=false;if(ok)setStatus("ok");if(again){again=false;schedule()}}
 }
 async function writeBucket(L,b,changes){const path="kv/"+L+"_"+b,ref=db.doc(path);
@@ -12864,6 +12884,7 @@ function applyMysqlState(d){
  if(d.notif&&window.__NOTIF)window.__NOTIF.set(d.notif);
  if((d.pagos||d.tarifas)&&window.__PAGOS)window.__PAGOS.set(d.tarifas||S.tarifas,d.pagos||S.pagos);
  if((d.users||d.audit)&&U&&U.setShared)U.setShared(d.users||S.users,d.audit||S.audit,!initialized);
+ snapshotMysqlHashes();
  refresh(Object.keys(LISTS));
  if(typeof window.refreshOcrCantonUI==="function")setTimeout(window.refreshOcrCantonUI,0);
 }
@@ -12925,6 +12946,7 @@ async function start(){setStatus("connecting");
  const pre=setInterval(()=>{if(ready){clearTimeout(skipT);clearInterval(pre)}},500)}
 setInterval(()=>{try{if(mysqlMode||document.hidden||!ready||readOnly||pushing||!window.__UM||__UM.rol()!=="superadmin")return;const lc=LOC.actas;if(!lc)return;const N=LISTS.actas.N;for(const [h,ls] of lc){if(ls.some(b=>b!==bucketOf(h,N))){schedule();return}}}catch(e){}},20000);
 window.__SYNC={schedule,LOC,status:()=>curStatus,isShared:()=>!!(db||mysqlMode)};
+window.addEventListener("beforeunload",e=>{if(mysqlMode&&(pushing||timer)){e.preventDefault();e.returnValue=""}});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(start,50));else setTimeout(start,50);
 })();
 
