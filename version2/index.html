@@ -10935,8 +10935,15 @@ const tmp=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>"ABCDEFGH
 const ok=(m,id)=>{const al=ALLOW[m.rol];return id==="respaldo"?!!(al&&al.includes(id)):(!al||al.includes(id))};
 const norm=s=>String(s??"").trim().toUpperCase();
 let FULL=null;
-function predFor(m){const c=o=>norm(o.canton)===norm(m.canton),p=o=>c(o)&&norm(o.parroquia)===norm(m.parroquia),r=o=>p(o)&&norm(o.recinto)===norm(m.recinto);
- return {director:c,digitador:c,observador:c,supervisor:p,coordinador:r,delegado:r}[m.rol]||null}
+function predFor(m){
+ const c=o=>norm(o.canton)===norm(m.canton);
+ const p=o=>c(o)&&(!m.parroquia||norm(o.parroquia)===norm(m.parroquia));
+ const r=o=>p(o)&&(!m.recinto||norm(o.recinto)===norm(m.recinto));
+ if(m.rol==="director"||m.rol==="digitador"||m.rol==="observador")return m.parroquia?(m.recinto?r:p):c;
+ if(m.rol==="supervisor")return p;
+ if(m.rol==="coordinador"||m.rol==="delegado")return r;
+ return null;
+}
 function merged(){if(!FULL)return null;const pr=FULL.pred,pa=FULL.predA,a={};Object.keys(FULL.actas).forEach(k=>{if(!pa(FULL.actas[k]))a[k]=FULL.actas[k]});
  const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(!pr(FULL.resp[k]))rs[k]=FULL.resp[k]});
  return {dist:FULL.dist.filter(o=>!pr(o)).concat(AppState.distributivo),del:FULL.del.filter(o=>!pa(o)).concat(AppState.delegados),actas:Object.assign(a,AppState.actas),cand:FULL.cand||AppState.candidatos,resp:Object.assign(rs,AppState.respaldos||{})}}
@@ -10971,7 +10978,8 @@ function lockTerritorioSelects(){const m=me();if(!m||!m.id||m.rol==="superadmin"
  if(m.canton){TERR_CANTON_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.canton,"Cantón asignado: "+m.canton)}})}
  if(m.parroquia){TERR_PARR_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.parroquia,"Parroquia asignada: "+m.parroquia)}})}
  if(m.recinto){TERR_REC_IDS.forEach(id=>{const s=document.getElementById(id);if(s){s.dataset.terrLock="1";lockSelVal(id,m.recinto,"Recinto asignado: "+m.recinto)}})}}
-function applyRole(){const m=me(),al=ALLOW[m.rol];document.body.classList.toggle("rol-observador",m.rol==="observador");document.body.classList.toggle("rol-director",m.rol==="director");document.body.classList.toggle("rol-no-sa",m.rol!=="superadmin");document.body.classList.toggle("rol-coordinador",m.rol==="coordinador");setTimeout(lockDelegado,0);setTimeout(lockTerritorioSelects,0);setTimeout(()=>{try{const t=document.getElementById("tab-pagos");if(t&&!t.classList.contains("hidden")&&window.renderPagos)window.renderPagos()}catch(e){}},0);
+window.__lockTerritorioSelects=lockTerritorioSelects;
+function applyRole(){const m=me(),al=ALLOW[m.rol];document.body.classList.toggle("rol-observador",m.rol==="observador");document.body.classList.toggle("rol-director",m.rol==="director");document.body.classList.toggle("rol-no-sa",m.rol!=="superadmin");document.body.classList.toggle("rol-coordinador",m.rol==="coordinador");setTimeout(lockDelegado,0);setTimeout(lockTerritorioSelects,0);setTimeout(()=>{try{if(window.__NOTIF&&window.__NOTIF.refresh)window.__NOTIF.refresh()}catch(e){}},0);setTimeout(()=>{try{const t=document.getElementById("tab-pagos");if(t&&!t.classList.contains("hidden")&&window.renderPagos)window.renderPagos()}catch(e){}},0);
  document.querySelectorAll("#sidebar-menu .nav-tab").forEach(b=>{const id=b.id.replace("tab-btn-","");b.style.display=ok(m,id)?"":"none"});
  const w=$("#um-who");if(w)w.innerHTML=m.id?`<b style="color:#e2e8f0">${esc(m.nom+" "+m.ape)}</b><br>${ROLES[m.rol]}<br>${esc(terr(m))}${FULL?"<br>Datos filtrados a tu territorio":""}`:"Sin sesión"}
 const DEL_KEEP=/switchActaPhotoTab|openFotoFullscreen|rotateActaFoto|zoomActaFoto|rotateBorradorFoto|zoomBorradorFoto/;
@@ -11659,8 +11667,11 @@ function lista(){
  const uniq=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>String(a).localeCompare(b));
  opciones("repo-f-dig",Object.keys(DIG).filter(d=>all.some(a=>a.dignidad===d)),d=>DIG[d]);
  opciones("repo-f-canton",uniq(all.map(a=>a.canton)));
+ if(window.__lockTerritorioSelects)window.__lockTerritorioSelects();
  const fc=v("repo-f-canton");opciones("repo-f-parroquia",uniq(all.filter(a=>!fc||a.canton===fc).map(a=>a.parroquia)));
+ if(window.__lockTerritorioSelects)window.__lockTerritorioSelects();
  const fp=v("repo-f-parroquia");opciones("repo-f-recinto",uniq(all.filter(a=>(!fc||a.canton===fc)&&(!fp||a.parroquia===fp)).map(a=>a.recinto)));
+ if(window.__lockTerritorioSelects)window.__lockTerritorioSelects();
  const fd=v("repo-f-dig"),fr=v("repo-f-recinto"),fe=v("repo-f-estado"),ff=v("repo-f-foto"),fn=v("repo-f-coinc"),q=N(v("repo-f-q"));
  return {all,lst:all.filter(a=>{if(fd&&a.dignidad!==fd)return false;if(fc&&a.canton!==fc)return false;if(fp&&a.parroquia!==fp)return false;if(fr&&a.recinto!==fr)return false;
   if(fe==="C"&&!a.cuadrada)return false;if(fe==="I"&&a.cuadrada)return false;
@@ -12362,9 +12373,19 @@ const meId=()=>{try{return __UM.getS().me||""}catch(e){return ""}};
 const rol=()=>{try{return __UM.rol()||""}catch(e){return ""}};
 const DIG={PREFECTO:"Prefectura",ALCALDE:"Alcaldía",CONCEJALES_URBANOS:"Concejales urbanos",CONCEJALES_DISTRITO_NORTE:"Concejales Circ. 1",CONCEJALES_DISTRITO_SUR:"Concejales Circ. 2",CONCEJALES_RURALES:"Concejales rurales",VOCALES_PARROQUIALES:"Vocales",CPCCS_MUJERES:"CPCCS Mujeres",CPCCS_HOMBRES:"CPCCS Hombres",CPCCS_PUEBLOS:"CPCCS Pueblos"};
 const TIPO={ACTA:"Acta oficial",BORRADOR:"Borrador de escrutinio"};
-function lista(){const vp=window.__verPrefecto?window.__verPrefecto():true;return Object.values(N).filter(x=>x&&x.t&&(vp||String(x.dig||"").toUpperCase()!=="PREFECTO")).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0)}
+const NN=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase();
+function meUser(){try{const S=__UM.getS();return (S.users||[]).find(x=>x.id===S.me)||null}catch(e){return null}}
+function enTerritorio(x){
+ const u=meUser();if(!u||u.rol==="superadmin")return true;
+ if(u.canton&&NN(x.canton)!==NN(u.canton))return false;
+ if(u.parroquia&&NN(x.parroquia)!==NN(u.parroquia))return false;
+ if(u.recinto&&NN(x.recinto)!==NN(u.recinto))return false;
+ if(u.rol==="delegado"&&u.mesa&&NN(x.mesa)!==NN(u.mesa))return false;
+ return true;
+}
+function lista(){const vp=window.__verPrefecto?window.__verPrefecto():true;return Object.values(N).filter(x=>x&&x.t&&(vp||String(x.dig||"").toUpperCase()!=="PREFECTO")&&enTerritorio(x)).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0)}
 function persist(){try{localStorage.setItem(LK,JSON.stringify(N))}catch(e){}}
-function prune(){const L=lista();if(L.length>MAX)L.slice(MAX).forEach(x=>delete N[x.id])}
+function prune(){const L=Object.values(N).filter(x=>x&&x.t).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);if(L.length>MAX)L.slice(MAX).forEach(x=>delete N[x.id])}
 function estado(x){let a=null;try{const k=getActaKey(x.dig,x.canton,x.parroquia,x.recinto,x.mesa);a=(AppState.actas||{})[k]||null}catch(e){}return a}
 const txt=r=>`Parroquia ${r.parroquia||"—"} · Recinto ${r.recinto||"—"} · Mesa ${r.mesa||"—"}`;
 function popWrap(){let w=document.getElementById("nf-pop-wrap");if(!w){w=document.createElement("div");w.id="nf-pop-wrap";w.style.cssText="position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:380px";document.body.appendChild(w)}return w}
@@ -12382,7 +12403,7 @@ function revisar(){let seen=ls(SEENK);const L=lista();
  if(!nuevos.length||rol()==="delegado"||rol()==="observador")return;
  if(nuevos.length<=3)nuevos.slice().reverse().forEach(x=>aviso(x));
  else aviso(nuevos[0],nuevos.length)}
-window.__NOTIF={get:()=>N,set:v=>{N=v&&typeof v==="object"?v:{};persist();revisar();render()}};
+window.__NOTIF={get:()=>N,set:v=>{N=v&&typeof v==="object"?v:{};persist();revisar();render()},refresh:()=>{sig="";render()}};
 window.registrarNotifFoto=function(tipo,c){const t=new Date().toISOString(),id="nf_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7);
  const r={id,t,tipo,dig:c.dignidad||"",canton:c.canton||"",parroquia:c.parroquia||"",recinto:c.recinto||"",mesa:c.mesa||"",por:me(),uid:meId()};
  N[id]=r;prune();persist();ls(SEENK,t);
@@ -12405,7 +12426,8 @@ function caja(){const sec=document.getElementById("tab-repositorio");if(!sec)ret
 function render(){badge();const bx=caja();if(!bx)return;const rd=ls(READK)||"";
  const Q=String(q).toUpperCase();const all=lista(),L=Q?all.filter(x=>[x.parroquia,x.recinto,x.mesa,x.canton,x.por,DIG[x.dig]||x.dig,TIPO[x.tipo]].join(" ").toUpperCase().includes(Q)):all;
  const EST={};all.forEach(x=>{const a=estado(x);if(a)EST[x.id]=a});const nC=Object.keys(EST).length;
- const s=[all.length,all[0]&&all[0].t,rd,ls(READSET)||"",PS,pag,q,bx.querySelector("#nf-det")?1:0,nC,Object.values(EST).map(a=>(a.timestamp||"")+(a.ingresado_por||"")).join("")].join("|");if(s===sig&&bx.childElementCount)return;sig=s;
+ const uObj=meUser();
+ const s=[meId(),uObj?uObj.rol:"",uObj?uObj.canton:"",uObj?uObj.parroquia:"",all.length,all[0]&&all[0].t,rd,ls(READSET)||"",PS,pag,q,bx.querySelector("#nf-det")?1:0,nC,Object.values(EST).map(a=>(a.timestamp||"")+(a.ingresado_por||"")).join("")].join("|");if(s===sig&&bx.childElementCount)return;sig=s;
  const tp=PS===Infinity?1:Math.max(1,Math.ceil(L.length/PS));if(pag>tp)pag=tp;const i0=PS===Infinity?0:(pag-1)*PS,page=PS===Infinity?L:L.slice(i0,i0+PS),R=rset(),u=all.filter(x=>esNueva(x,rd,R)).length;
  const f=t=>{try{const d=new Date(t);return d.toLocaleDateString("es-EC",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}catch(e){return t}};
  const wasOpen=bx.querySelector("#nf-det")?bx.querySelector("#nf-det").open:true,foc=document.activeElement&&document.activeElement.id==="nf-q";
