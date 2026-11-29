@@ -11011,7 +11011,21 @@ if(!S||!Array.isArray(S.users)||!S.users.length)S={users:[{id:"u0",nom:"Administ
 const save=()=>{if(!isWebUM){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}try{window.__SYNC&&window.__SYNC.schedule()}catch(e){}};
 const GUEST={id:"",rol:"guest",user:"",nom:"",ape:"",canton:"",parroquia:"",recinto:"",mesa:""};
 const me=()=>S.users.find(u=>u.id===S.me)||GUEST;
-const log=(op,det,usr)=>{S.audit.unshift({t:new Date().toISOString(),usr:usr||me().user,op,det});S.audit=S.audit.slice(0,300);save()};
+const NET_INFO={ip:"",mac:"N/D (web)",region:""};
+async function loadNetInfo(){
+ if(!isWebUM)return;
+ const p=String(location.pathname||"");
+ const rootApi=/\/version2(?:\/|$)/i.test(p)?(p.replace(/\/version2(?:\/.*)?$/i,"").replace(/\/+$/,"")+"/api.php"):"../api.php";
+ for(const base of [...new Set([rootApi,"../api.php","api.php"])]){
+  try{
+   const r=await fetch(base+"?action=client_info",{cache:"no-store"});
+   if(r.status===404)continue;
+   const j=await r.json().catch(()=>null);
+   if(r.ok&&j&&j.ok){NET_INFO.ip=j.ip||"";NET_INFO.mac=j.mac||"N/D (web)";NET_INFO.region=j.region||"";break}
+  }catch(e){}
+ }
+}
+const log=(op,det,usr)=>{S.audit.unshift({t:new Date().toISOString(),usr:usr||me().user,op,det,ip:NET_INFO.ip||(isWebUM?"__AUTO__":"Local"),mac:NET_INFO.mac||"N/D (web)",region:NET_INFO.region||(isWebUM?"__AUTO__":"Local")});S.audit=S.audit.slice(0,300);save()};
 const fdt=s=>s?new Date(s).toLocaleString("es-EC",{dateStyle:"short",timeStyle:"short"}):"Nunca";
 const terr=u=>(u.rol==="observador"?"Solo lectura · ":"")+(LEV.slice(0,LV[u.rol]).map(k=>u[k]||"—").join(" › ")||"Todo el país");
 function tree(){const t={};(window.AppState&&AppState.distributivo||[]).forEach(d=>{const c=String(d.canton||"").trim(),p=String(d.parroquia||"").trim(),r=String(d.recinto||"").trim();if(!c||!p||!r)return;((t[c]??={})[p]??={})[r]??=[];const m=t[c][p][r];
@@ -11135,7 +11149,7 @@ function draw(){const L=rows(),ps=F.ps>0?F.ps:(L.length||1),n=Math.max(1,Math.ce
  ${a?(!puede(u)?"<td></td>":`<td><div class="acts"><button class="b" data-a="edit" data-id="${u.id}">Editar</button><button class="b" data-a="tog" data-id="${u.id}">${u.activo?"Desactivar":"Activar"}</button><button class="b" data-a="pw" data-id="${u.id}">Restablecer clave</button><button class="b d" data-a="del" data-id="${u.id}">Eliminar</button></div></td>`):""}</tr>`).join("")||`<tr><td colspan="${a?7:6}">No hay usuarios con esos filtros.</td></tr>`;
  const psOpts=[[8,"8"],[15,"15"],[25,"25"],[50,"50"],[100,"100"],[0,"Todos"]].map(([v,t])=>`<option value="${v}" ${F.ps===v?"selected":""}>${t}</option>`).join("");
  $("#um-pg").innerHTML=`<label style="display:inline-flex;align-items:center;gap:6px">Mostrar <select id="um-ps" aria-label="Registros por página" style="width:auto;padding:4px 8px">${psOpts}</select> por página</label> · ${L.length} usuario(s) <button class="b" data-p="-1" ${F.page<=1?"disabled":""}>Anterior</button> ${F.page} de ${n} <button class="b" data-p="1" ${F.page>=n?"disabled":""}>Siguiente</button>`}
-function auditoria(){$("#um-b").innerHTML=`<div class="c"><div class="tw"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Operación</th><th>Detalle</th></tr></thead><tbody>${S.audit.map(a=>`<tr><td>${fdt(a.t)}</td><td>${esc(a.usr)}</td><td>${esc(a.op)}</td><td>${esc(a.det)}</td></tr>`).join("")||'<tr><td colspan="4">Aún no hay operaciones registradas.</td></tr>'}</tbody></table></div></div>`}
+function auditoria(){$("#um-b").innerHTML=`<div class="c"><div class="tw"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Operación</th><th>Detalle</th><th>Dirección IP</th><th>MAC</th><th>Región</th></tr></thead><tbody>${S.audit.map(a=>`<tr><td>${fdt(a.t)}</td><td>${esc(a.usr)}</td><td>${esc(a.op)}</td><td>${esc(a.det)}</td><td style="font-family:monospace">${esc(!a.ip||a.ip==="__AUTO__"?"—":a.ip)}</td><td style="font-family:monospace;font-size:11px;color:#5d6b76">${esc(a.mac||"N/D (web)")}</td><td>${esc(!a.region||a.region==="__AUTO__"?"—":a.region)}</td></tr>`).join("")||'<tr><td colspan="7">Aún no hay operaciones registradas.</td></tr>'}</tbody></table></div></div>`}
 
 function sure(t,m,ok,word){dialog(`<h2>${t}</h2><p>${m}</p>${word?`<label class="f"><span class="w">Para confirmar escribe la cédula: <b>${esc(word)}</b></span><input id="um-cw" class="w" autocomplete="off"></label>`:""}<p class="err" id="um-ce"></p><div class="mt"><button class="b" id="um-cn">Cancelar</button><button class="b d" id="um-cy">Confirmar</button></div>`);
  $("#um-cn").onclick=()=>dlg.close();$("#um-cy").onclick=()=>{if(word&&$("#um-cw").value.trim()!==word){$("#um-ce").textContent="La cédula no coincide.";return}dlg.close();ok()}}
@@ -11260,6 +11274,7 @@ function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textConten
    else{const e=document.createElement("div");e.style.color="#5d6b76";e.textContent=src==="__IDB_PERSISTED__"?"La foto está guardada pero aún no se carga en este equipo. Recarga la página.":"Sin foto cargada.";w.appendChild(e)}
    g.appendChild(w)});c.appendChild(g);box.appendChild(c)})}
 function init(){
+ loadNetInfo();
  $("#um-session").innerHTML='<div id="um-who" style="line-height:1.4"></div><button id="um-out" class="b" style="margin-top:8px;width:100%;font-size:12px">Cerrar sesión</button>';$("#um-session").classList.add("um");$("#um-out").onclick=logout;root=$("#um-root");dlg=document.createElement("dialog");dlg.className="um";document.body.appendChild(dlg);
  let savedId="";try{localStorage.removeItem("CNE_UM_SESSION_ID");savedId=sessionStorage.getItem("CNE_UM_SESSION_ID")||""}catch(e){}
  S.me=savedId;

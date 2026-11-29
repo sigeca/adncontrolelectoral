@@ -211,6 +211,9 @@ CREATE TABLE IF NOT EXISTS `auditoria` (
   `usr` VARCHAR(100) NOT NULL DEFAULT '',
   `op` VARCHAR(120) NOT NULL DEFAULT '',
   `det` TEXT NULL,
+  `ip` VARCHAR(64) NOT NULL DEFAULT '',
+  `mac` VARCHAR(64) NOT NULL DEFAULT '',
+  `region` VARCHAR(160) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_auditoria_t` (`t`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

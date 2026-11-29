@@ -115,6 +115,72 @@ function saveActaImageToDir(?string $val, string $tipo = 'acta'): ?string
     return $val;
 }
 
+function getClientIpAndRegion(): array
+{
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+
+    $candidates = [];
+    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR'] as $h) {
+        if (!empty($_SERVER[$h])) {
+            foreach (explode(',', (string)$_SERVER[$h]) as $part) {
+                $ip = trim($part);
+                if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                    $candidates[] = $ip;
+                }
+            }
+        }
+    }
+    $ip = $candidates[0] ?? '';
+
+    $region = '';
+    if ($ip !== '') {
+        $isPublic = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        if (!$isPublic) {
+            $region = 'Red local';
+        } else {
+            $cacheFile = rtrim(sys_get_temp_dir(), '/\\') . '/adn_geo_' . md5($ip) . '.json';
+            if (is_file($cacheFile) && (time() - @filemtime($cacheFile)) < 86400) {
+                $g = json_decode((string)@file_get_contents($cacheFile), true);
+                if (is_array($g) && isset($g['region'])) {
+                    $region = (string)$g['region'];
+                }
+            }
+            if ($region === '' && function_exists('curl_init')) {
+                $ch = @curl_init('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,country,regionName,city&lang=es');
+                if ($ch) {
+                    curl_setopt_array($ch, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_CONNECTTIMEOUT => 1,
+                        CURLOPT_TIMEOUT        => 2,
+                    ]);
+                    $resp = @curl_exec($ch);
+                    curl_close($ch);
+                    $g = is_string($resp) ? json_decode($resp, true) : null;
+                    if (is_array($g) && ($g['status'] ?? '') === 'success') {
+                        $parts = array_values(array_unique(array_filter([
+                            trim((string)($g['city'] ?? '')),
+                            trim((string)($g['regionName'] ?? '')),
+                            trim((string)($g['country'] ?? '')),
+                        ], fn($v) => $v !== '')));
+                        $region = implode(', ', $parts);
+                        @file_put_contents($cacheFile, json_encode(['region' => $region], JSON_UNESCAPED_UNICODE));
+                    }
+                }
+            }
+        }
+    }
+
+    $cached = [
+        'ip'     => $ip,
+        'mac'    => 'N/D (web)',
+        'region' => $region !== '' ? $region : 'Desconocida',
+    ];
+    return $cached;
+}
+
 function ensureSchema(PDO $pdo): void
 {
     static $done = false;
@@ -137,6 +203,17 @@ function ensureSchema(PDO $pdo): void
     }
     if (!in_array('cedpw', $colsUsr, true)) {
         $pdo->exec('ALTER TABLE usuarios ADD COLUMN cedpw TINYINT(1) NOT NULL DEFAULT 0 AFTER ver_pref');
+    }
+
+    $colsAud = $pdo->query('SHOW COLUMNS FROM auditoria')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('ip', $colsAud, true)) {
+        $pdo->exec("ALTER TABLE auditoria ADD COLUMN ip VARCHAR(64) NOT NULL DEFAULT '' AFTER det");
+    }
+    if (!in_array('mac', $colsAud, true)) {
+        $pdo->exec("ALTER TABLE auditoria ADD COLUMN mac VARCHAR(64) NOT NULL DEFAULT '' AFTER ip");
+    }
+    if (!in_array('region', $colsAud, true)) {
+        $pdo->exec("ALTER TABLE auditoria ADD COLUMN region VARCHAR(160) NOT NULL DEFAULT '' AFTER mac");
     }
 
     $pdo->exec('CREATE TABLE IF NOT EXISTS alimentacion (
@@ -376,13 +453,16 @@ function loadAllFromDb(PDO $pdo): array
 
     // 9. Auditoría
     $audit = [];
-    $stmtAud = $pdo->query('SELECT t, usr, op, det FROM auditoria ORDER BY id ASC LIMIT 300');
+    $stmtAud = $pdo->query('SELECT t, usr, op, det, ip, mac, region FROM auditoria ORDER BY id ASC LIMIT 300');
     foreach ($stmtAud as $r) {
         $audit[] = [
-            't'   => $r['t'],
-            'usr' => $r['usr'],
-            'op'  => $r['op'],
-            'det' => $r['det'],
+            't'      => $r['t'],
+            'usr'    => $r['usr'],
+            'op'     => $r['op'],
+            'det'    => $r['det'],
+            'ip'     => $r['ip'] ?? '',
+            'mac'    => $r['mac'] ?? '',
+            'region' => $r['region'] ?? '',
         ];
     }
 
@@ -899,15 +979,28 @@ function syncToDb(PDO $pdo, array $data, bool $allowDeletes = true): array
 
         // 9. Auditoría
         if (isset($data['audit']) && is_array($data['audit'])) {
+            $clientInfo = null;
             $pdo->exec('DELETE FROM auditoria');
-            $stmtAud = $pdo->prepare('INSERT INTO auditoria (t, usr, op, det) VALUES (?, ?, ?, ?)');
+            $stmtAud = $pdo->prepare('INSERT INTO auditoria (t, usr, op, det, ip, mac, region) VALUES (?, ?, ?, ?, ?, ?, ?)');
             foreach (array_slice($data['audit'], 0, 300) as $a) {
                 if (!is_array($a)) continue;
+                $ip = (string)($a['ip'] ?? '');
+                $mac = (string)($a['mac'] ?? '');
+                $reg = (string)($a['region'] ?? '');
+                if ($ip === '__AUTO__' || $reg === '__AUTO__') {
+                    if ($clientInfo === null) $clientInfo = getClientIpAndRegion();
+                    if ($ip === '__AUTO__') $ip = $clientInfo['ip'];
+                    if ($mac === '' || $mac === '__AUTO__') $mac = $clientInfo['mac'];
+                    if ($reg === '__AUTO__') $reg = $clientInfo['region'];
+                }
                 $stmtAud->execute([
                     (string)($a['t'] ?? ''),
                     (string)($a['usr'] ?? ''),
                     (string)($a['op'] ?? ''),
                     (string)($a['det'] ?? ''),
+                    substr($ip, 0, 64),
+                    substr($mac, 0, 64),
+                    substr($reg, 0, 160),
                 ]);
             }
             $counts['audit'] = min(300, count($data['audit']));

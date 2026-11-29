@@ -182,6 +182,11 @@ try {
         exit;
     }
 
+    if ($action === 'client_info') {
+        echo json_encode(['ok' => true] + getClientIpAndRegion(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($action === 'load') {
         $state = loadAllFromDb($pdo);
         echo json_encode([
