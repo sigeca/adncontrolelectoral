@@ -129,7 +129,7 @@ body.rol-coordinador #tab-digitacion div:has(>#form-acta){display:none!important
 body.rol-coordinador #tab-digitacion div:has(>#alert-inconsistencia){display:none!important}
 body.rol-observador header button[onclick="openSimulacroModal()"],body.rol-observador header button[onclick="openEncerarModal()"],body.rol-observador header button[onclick="openLocalhostModal()"],body.rol-observador header button[onclick="openBackupModal()"],body.rol-observador header button[onclick="saveCurrentHtmlFile()"],body.rol-observador header button[onclick="exportToExcelGlobal()"],body.rol-observador #btn-versiones,body.rol-observador #nf-pop-wrap{display:none!important}
 body.rol-director header button[onclick="openSimulacroModal()"],body.rol-director header button[onclick="openEncerarModal()"],body.rol-director header button[onclick="openLocalhostModal()"],body.rol-director header button[onclick="openBackupModal()"],body.rol-director header button[onclick="saveCurrentHtmlFile()"],body.rol-director #btn-versiones{display:none!important}
-body.rol-no-sa [data-solo-sa]{display:none!important}
+body.rol-no-sa [data-solo-sa],body.rol-no-sa button[onclick="openBackupModal()"]{display:none!important}
 body.rol-coordinador .xu-bar,body.rol-delegado .xu-bar{display:none!important}
 body.rol-no-sa .xu-bar{display:none!important}
 body.rol-coordinador header button[onclick="openSimulacroModal()"],body.rol-coordinador header button[onclick="openEncerarModal()"],body.rol-coordinador header button[onclick="openLocalhostModal()"],body.rol-coordinador header button[onclick="openBackupModal()"],body.rol-coordinador header button[onclick="saveCurrentHtmlFile()"],body.rol-coordinador header button[onclick="exportToExcelGlobal()"],body.rol-coordinador #btn-versiones{display:none!important}
@@ -4437,7 +4437,10 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       if (sideBar) sideBar.style.width = `${Math.min(100, parseFloat(pct))}%`;
     }
 
-    function openBackupModal() { document.getElementById('modal-backup')?.classList.remove('hidden'); }
+    function openBackupModal() {
+      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); return; }
+      document.getElementById('modal-backup')?.classList.remove('hidden');
+    }
     function closeBackupModal() { document.getElementById('modal-backup')?.classList.add('hidden'); }
     function openEncerarModal() { document.getElementById('modal-encerar')?.classList.remove('hidden'); }
     function closeEncerarModal() { document.getElementById('modal-encerar')?.classList.add('hidden'); }
@@ -10872,6 +10875,7 @@ function initDelegadosSelectors() {
     }
 
     function exportToJsonBackup() {
+      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); return; }
       const dataToExport = {
         version: "2.0",
         fecha_exportacion: new Date().toISOString(),
@@ -10896,6 +10900,7 @@ function initDelegadosSelectors() {
     }
 
     function importFromJsonBackup(e) {
+      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); if (e && e.target) e.target.value = ""; return; }
       const file = e.target.files[0];
       if (!file) return;
 
