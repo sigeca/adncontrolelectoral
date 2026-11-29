@@ -11024,21 +11024,6 @@ function inScope(v,u){if(v.rol==="superadmin")return true;
 const visible=v=>S.users.filter(u=>v.rol==="superadmin"||(u.id!==v.id&&RANK[u.rol]>RANK[v.rol]&&inScope(v,u)));
 const adm=()=>me().rol==="superadmin";const DIRC=["coordinador","digitador"];const esDir=()=>me().rol==="director";const gest=()=>adm()||esDir();const puede=u=>!!u&&(adm()||(esDir()&&DIRC.includes(u.rol)&&u.canton===me().canton&&u.id!==me().id));
 let sub="panel",F={q:"",rol:"",canton:"",parroquia:"",recinto:"",estado:"",page:1,ps:8};
-const SEL=new Set();
-function syncSelUi(){
- const valid=new Set((S.users||[]).filter(u=>u.id!==S.me).map(u=>u.id));
- Array.from(SEL).forEach(id=>{if(!valid.has(id))SEL.delete(id)});
- const btn=$("#um-del-sel");
- if(btn){btn.textContent=`Eliminar seleccionados (${SEL.size})`;btn.disabled=!SEL.size;btn.style.opacity=SEL.size?"":"0.5";btn.style.cursor=SEL.size?"":"not-allowed"}
- const all=$("#um-chk-all");
- if(all){
-  const boxes=Array.from(document.querySelectorAll("#um-tb .um-chk"));
-  const chk=boxes.filter(b=>b.checked).length;
-  all.disabled=!boxes.length;
-  all.checked=boxes.length>0&&chk===boxes.length;
-  all.indeterminate=chk>0&&chk<boxes.length;
- }
-}
 const $=s=>document.querySelector(s);let root,dlg;
 
 function dialog(h){dlg.innerHTML=h;dlg.showModal()}
@@ -11142,14 +11127,14 @@ function usuarios(T){const o=(t,a,v)=>`<option value="">${t}</option>`+a.map(x=>
  <select data-f="parroquia" aria-label="Parroquia" ${F.canton?"":"disabled"}>${o("Todas las parroquias",pars,F.parroquia)}</select>
  <select data-f="recinto" aria-label="Recinto" ${F.parroquia?"":"disabled"}>${o("Todos los recintos",recs,F.recinto)}</select>
  <select data-f="estado" aria-label="Estado"><option value="">Todos los estados</option><option value="a" ${F.estado==="a"?"selected":""}>Activos</option><option value="i" ${F.estado==="i"?"selected":""}>Inactivos</option></select>
- <button class="b" data-a="exp">Exportar Excel</button>${adm()?'<button class="b" data-a="imp">Importar delegados</button>':""}${gest()?'<button class="b" data-a="impc" title="Importa solo a los Coordinadores 1 (principales)'+(adm()?'':' de tu cantón')+'">Importar coordinadores 1</button>':""}${gest()?'<button class="b p" data-a="new">Nuevo usuario</button>':""}${adm()?`<button class="b d" id="um-del-sel" data-a="delsel" ${SEL.size?"":"disabled"} style="${SEL.size?"":"opacity:0.5;cursor:not-allowed"}">Eliminar seleccionados (${SEL.size})</button>`:""}</div>
+ <button class="b" data-a="exp">Exportar Excel</button>${adm()?'<button class="b" data-a="imp">Importar delegados</button>':""}${gest()?'<button class="b" data-a="impc" title="Importa solo a los Coordinadores 1 (principales)'+(adm()?'':' de tu cantón')+'">Importar coordinadores 1</button>':""}${gest()?'<button class="b p" data-a="new">Nuevo usuario</button>':""}</div>
  ${adm()?"":esDir()?'<p style="color:#5d6b76">Como director puedes crear y administrar usuarios con rol <b>Coordinador</b> y <b>Digitador</b> de tu cantón.</p>':'<p style="color:#5d6b76">Vista de consulta: solo el superadministrador crea o modifica usuarios.</p>'}
- <div class="c"><div class="tw"><table><thead><tr>${adm()?'<th style="width:34px;text-align:center"><input type="checkbox" id="um-chk-all" title="Seleccionar todos en esta página" aria-label="Seleccionar todos"></th>':""}<th>Nombre</th><th>Cédula</th><th>Rol</th><th>Territorio</th><th>Último acceso</th><th>Estado</th>${gest()?"<th>Acciones</th>":""}</tr></thead><tbody id="um-tb"></tbody></table></div><div class="pager" id="um-pg"></div></div>`;draw()}
-function draw(){const L=rows(),ps=F.ps>0?F.ps:(L.length||1),n=Math.max(1,Math.ceil(L.length/ps));F.page=Math.min(F.page,n);const P=F.ps>0?L.slice((F.page-1)*ps,F.page*ps):L,a=gest(),isAdm=adm();
- $("#um-tb").innerHTML=P.map(u=>`<tr>${isAdm?`<td style="text-align:center">${u.id===S.me?"":`<input type="checkbox" class="um-chk" data-id="${esc(u.id)}" ${SEL.has(u.id)?"checked":""} aria-label="Seleccionar usuario">`}</td>`:""}<td>${esc(u.nom+" "+u.ape)}</td><td>${esc(u.ced)}</td><td>${ROLES[u.rol]}${u.rol==="director"&&u.verPref?'<br><span class="tag" style="background:#ede9fe;color:#5b21b6">Ve Prefectura</span>':""}</td><td>${esc(terr(u))}</td><td>${fdt(u.ultimo)}</td><td><span class="tag ${u.bloq?"bl":u.activo?"on":"off"}">${u.bloq?"Bloqueado":u.activo?"Activo":"Inactivo"}</span></td>
- ${a?(!puede(u)?"<td></td>":`<td><div class="acts"><button class="b" data-a="edit" data-id="${u.id}">Editar</button><button class="b" data-a="tog" data-id="${u.id}">${u.activo?"Desactivar":"Activar"}</button><button class="b" data-a="pw" data-id="${u.id}">Restablecer clave</button><button class="b d" data-a="del" data-id="${u.id}">Eliminar</button></div></td>`):""}</tr>`).join("")||`<tr><td colspan="${isAdm?8:a?7:6}">No hay usuarios con esos filtros.</td></tr>`;
+ <div class="c"><div class="tw"><table><thead><tr><th>Nombre</th><th>Cédula</th><th>Rol</th><th>Territorio</th><th>Último acceso</th><th>Estado</th>${gest()?"<th>Acciones</th>":""}</tr></thead><tbody id="um-tb"></tbody></table></div><div class="pager" id="um-pg"></div></div>`;draw()}
+function draw(){const L=rows(),ps=F.ps>0?F.ps:(L.length||1),n=Math.max(1,Math.ceil(L.length/ps));F.page=Math.min(F.page,n);const P=F.ps>0?L.slice((F.page-1)*ps,F.page*ps):L,a=gest();
+ $("#um-tb").innerHTML=P.map(u=>`<tr><td>${esc(u.nom+" "+u.ape)}</td><td>${esc(u.ced)}</td><td>${ROLES[u.rol]}${u.rol==="director"&&u.verPref?'<br><span class="tag" style="background:#ede9fe;color:#5b21b6">Ve Prefectura</span>':""}</td><td>${esc(terr(u))}</td><td>${fdt(u.ultimo)}</td><td><span class="tag ${u.bloq?"bl":u.activo?"on":"off"}">${u.bloq?"Bloqueado":u.activo?"Activo":"Inactivo"}</span></td>
+ ${a?(!puede(u)?"<td></td>":`<td><div class="acts"><button class="b" data-a="edit" data-id="${u.id}">Editar</button><button class="b" data-a="tog" data-id="${u.id}">${u.activo?"Desactivar":"Activar"}</button><button class="b" data-a="pw" data-id="${u.id}">Restablecer clave</button><button class="b d" data-a="del" data-id="${u.id}">Eliminar</button></div></td>`):""}</tr>`).join("")||`<tr><td colspan="${a?7:6}">No hay usuarios con esos filtros.</td></tr>`;
  const psOpts=[[8,"8"],[15,"15"],[25,"25"],[50,"50"],[100,"100"],[0,"Todos"]].map(([v,t])=>`<option value="${v}" ${F.ps===v?"selected":""}>${t}</option>`).join("");
- $("#um-pg").innerHTML=`<label style="display:inline-flex;align-items:center;gap:6px">Mostrar <select id="um-ps" aria-label="Registros por página" style="width:auto;padding:4px 8px">${psOpts}</select> por página</label> · ${L.length} usuario(s) <button class="b" data-p="-1" ${F.page<=1?"disabled":""}>Anterior</button> ${F.page} de ${n} <button class="b" data-p="1" ${F.page>=n?"disabled":""}>Siguiente</button>`;syncSelUi()}
+ $("#um-pg").innerHTML=`<label style="display:inline-flex;align-items:center;gap:6px">Mostrar <select id="um-ps" aria-label="Registros por página" style="width:auto;padding:4px 8px">${psOpts}</select> por página</label> · ${L.length} usuario(s) <button class="b" data-p="-1" ${F.page<=1?"disabled":""}>Anterior</button> ${F.page} de ${n} <button class="b" data-p="1" ${F.page>=n?"disabled":""}>Siguiente</button>`}
 function auditoria(){$("#um-b").innerHTML=`<div class="c"><div class="tw"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Operación</th><th>Detalle</th></tr></thead><tbody>${S.audit.map(a=>`<tr><td>${fdt(a.t)}</td><td>${esc(a.usr)}</td><td>${esc(a.op)}</td><td>${esc(a.det)}</td></tr>`).join("")||'<tr><td colspan="4">Aún no hay operaciones registradas.</td></tr>'}</tbody></table></div></div>`}
 
 function sure(t,m,ok,word){dialog(`<h2>${t}</h2><p>${m}</p>${word?`<label class="f"><span class="w">Para confirmar escribe la cédula: <b>${esc(word)}</b></span><input id="um-cw" class="w" autocomplete="off"></label>`:""}<p class="err" id="um-ce"></p><div class="mt"><button class="b" id="um-cn">Cancelar</button><button class="b d" id="um-cy">Confirmar</button></div>`);
@@ -11291,18 +11276,6 @@ function init(){
   const a=b.dataset.a,u=S.users.find(x=>x.id===b.dataset.id);
   if(a==="exp")return exportar();if(!gest())return;
   if(a==="new")return form();if(!adm()&&a==="imp")return;if(a==="imp")return importar();if(a==="impc")return importarCoord();
-  if(a==="delsel"){if(!adm())return;
-   const targets=S.users.filter(x=>SEL.has(x.id)&&x.id!==S.me);
-   if(!targets.length)return note("Sin selección","Selecciona al menos un usuario para eliminar.");
-   const preview=targets.slice(0,5).map(x=>esc((x.nom+" "+x.ape).trim()||x.user)).join(", ")+(targets.length>5?` y ${targets.length-5} más`:"");
-   return sure("Eliminar usuarios seleccionados",`Se eliminarán <b>${targets.length}</b> usuario(s): ${preview}. Esta acción no se puede deshacer.`,()=>{
-    const rm=new Set(targets.map(x=>x.id));
-    S.users=S.users.filter(x=>!rm.has(x.id));
-    SEL.clear();
-    log("Eliminar usuarios (lote)",`${targets.length} usuario(s)`);
-    save();applyRole();usuarios(tree());
-   });
-  }
   if(!u||!puede(u))return;
   if(a==="edit")return form(u.id);
   if(a==="tog"){if(u.id===S.me)return note("No permitido","No puedes desactivar tu propia cuenta.");u.activo=!u.activo;log(u.activo?"Activar usuario":"Desactivar usuario",u.user);save();applyRole();usuarios(tree())}
@@ -11311,8 +11284,6 @@ function init(){
  root.addEventListener("input",ev=>{if(ev.target.id==="um-q"){F.q=ev.target.value;F.page=1;draw()}});
  root.addEventListener("change",ev=>{
   if(ev.target.id==="um-ps"){F.ps=parseInt(ev.target.value,10)||0;F.page=1;draw();return}
-  if(ev.target.id==="um-chk-all"){if(!adm())return;const on=ev.target.checked;document.querySelectorAll("#um-tb .um-chk").forEach(b=>{b.checked=on;if(on)SEL.add(b.dataset.id);else SEL.delete(b.dataset.id)});syncSelUi();return}
-  if(ev.target.classList&&ev.target.classList.contains("um-chk")){if(!adm())return;const id=ev.target.dataset.id;if(ev.target.checked)SEL.add(id);else SEL.delete(id);syncSelUi();return}
   const k=ev.target.dataset.f;if(!k)return;F[k]=ev.target.value;F.page=1;if(k==="canton"){F.parroquia="";F.recinto=""}if(k==="parroquia")F.recinto="";usuarios(tree())});
  const restoredUser=S.me?S.users.find(x=>x.id===S.me&&x.activo&&!x.bloq):null;
  if(restoredUser){
