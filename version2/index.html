@@ -144,7 +144,7 @@ body.rol-coordinador header button[onclick="openSimulacroModal()"],body.rol-coor
 <div id="um-boot" style="position:fixed;inset:0;z-index:100000;background:#14283a;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="width:min(400px,100%);background:#fff;border-radius:14px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.3)"><h2 style="font-size:20px;margin:0 0 4px;color:#14283a">Control electoral · Seccionales</h2><p style="color:#5d6b76;margin:0">Cargando el panel de usuario…</p><div style="margin-top:16px;height:6px;background:#e5eaf0;border-radius:6px;overflow:hidden"><div style="width:40%;height:100%;background:#1f6feb;border-radius:6px;animation:umboot 1.2s ease-in-out infinite"></div></div></div><style>@keyframes umboot{0%{margin-left:-40%}100%{margin-left:100%}}</style></div>
 <script id="um-boot-cover">(function(){var H=document.getElementById("um-boot").outerHTML;function cubrir(){try{if(document.getElementById("um-boot"))return;var d=document.createElement("div");d.innerHTML=H;var n=d.firstChild;n.setAttribute("data-salida","1");document.body.appendChild(n)}catch(e){}}
 window.addEventListener("beforeunload",cubrir);window.addEventListener("pagehide",cubrir);
-window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.querySelector('#um-boot[data-salida="1"]');if(b)b.remove()}})})();</script>
+window.addEventListener("pageshow",function(){try{var b=document.querySelector('#um-boot[data-salida="1"]');if(b)b.remove()}catch(e){}})})();</script>
 
   <!-- Backdrop para menú lateral en móviles -->
   <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden md:hidden transition-opacity duration-300"></div>
@@ -11228,13 +11228,14 @@ window.__UM={getS:()=>S,rol:()=>me().rol,verPref:()=>{const m=me();return m.rol=
     const u=S.users.find(x=>x.id===m&&x.activo&&!x.bloq);
     if(!u){logout();return}
     const g=$("#um-login");if(g)g.style.display="none";
+    try{document.getElementById("um-boot")?.remove()}catch(e){}
     if(!FULL&&predFor(u)){applyScope();applyRole();goHome()}else{applyRole()}
    }
    const t=document.getElementById("tab-usuarios");if(root&&t&&!t.classList.contains("hidden")&&!(dlg&&dlg.open))render()
   }catch(e){}},
  refreshResp(){try{respaldo()}catch(e){}}};
 async function enter(u){S.me=u.id;try{sessionStorage.setItem("CNE_UM_SESSION_ID",u.id);localStorage.removeItem("CNE_UM_SESSION_ID")}catch(e){}u.ultimo=new Date().toISOString();log("Inicio de sesión","",u.user);save();
- await new Promise(r=>setTimeout(r,300));applyScope();applyRole();const g=$("#um-login");if(g)g.style.display="none";goHome()}
+ await new Promise(r=>setTimeout(r,300));applyScope();applyRole();const g=$("#um-login");if(g)g.style.display="none";try{document.getElementById("um-boot")?.remove()}catch(e){}goHome()}
 function logout(){const u=me();if(u.id)log("Cierre de sesión","",u.user);S.me="";try{sessionStorage.removeItem("CNE_UM_SESSION_ID");localStorage.removeItem("CNE_UM_SESSION_ID")}catch(e){}unscope();save();applyRole();showLogin()}
 function zoom(src,alt){dlg.innerHTML="";const im=document.createElement("img");im.src=src;im.alt=alt;im.style.cssText="max-width:100%;max-height:80vh;display:block;margin:0 auto";dlg.appendChild(im);const b=document.createElement("div");b.className="mt";const x=document.createElement("button");x.className="b p";x.textContent="Cerrar";x.onclick=()=>dlg.close();b.appendChild(x);dlg.appendChild(b);dlg.showModal()}
 function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textContent="";
