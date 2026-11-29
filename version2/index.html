@@ -11216,12 +11216,20 @@ window.__UM={getS:()=>S,rol:()=>me().rol,verPref:()=>{const m=me();return m.rol=
   const a={};Object.keys(o.actas).forEach(k=>{if(FULL.predA(o.actas[k]))a[k]=o.actas[k]});AppState.actas=a;
   const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(FULL.pred(respObj(k,FULL.resp[k])))rs[k]=FULL.resp[k]});AppState.respaldos=rs;
   setTimeout(lockTerritorioSelects,0);return true},
- setShared(users,audit,first){const m=S.me;if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-  try{if(m&&!S.users.find(u=>u.id===m)){logout();return}const t=document.getElementById("tab-usuarios");if(root&&t&&!t.classList.contains("hidden")&&!(dlg&&dlg.open))render()}catch(e){}},
+ setShared(users,audit,first){const m=S.me||(()=>{try{return localStorage.getItem("CNE_UM_SESSION_ID")||""}catch(e){return ""}})();if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  try{
+   if(m){
+    const u=S.users.find(x=>x.id===m&&x.activo&&!x.bloq);
+    if(!u){logout();return}
+    const g=$("#um-login");if(g)g.style.display="none";
+    if(!FULL&&predFor(u)){applyScope();applyRole();goHome()}else{applyRole()}
+   }
+   const t=document.getElementById("tab-usuarios");if(root&&t&&!t.classList.contains("hidden")&&!(dlg&&dlg.open))render()
+  }catch(e){}},
  refreshResp(){try{respaldo()}catch(e){}}};
-async function enter(u){S.me=u.id;u.ultimo=new Date().toISOString();log("Inicio de sesión","",u.user);save();
+async function enter(u){S.me=u.id;try{localStorage.setItem("CNE_UM_SESSION_ID",u.id)}catch(e){}u.ultimo=new Date().toISOString();log("Inicio de sesión","",u.user);save();
  await new Promise(r=>setTimeout(r,300));applyScope();applyRole();const g=$("#um-login");if(g)g.style.display="none";goHome()}
-function logout(){const u=me();if(u.id)log("Cierre de sesión","",u.user);S.me="";unscope();save();applyRole();showLogin()}
+function logout(){const u=me();if(u.id)log("Cierre de sesión","",u.user);S.me="";try{localStorage.removeItem("CNE_UM_SESSION_ID")}catch(e){}unscope();save();applyRole();showLogin()}
 function zoom(src,alt){dlg.innerHTML="";const im=document.createElement("img");im.src=src;im.alt=alt;im.style.cssText="max-width:100%;max-height:80vh;display:block;margin:0 auto";dlg.appendChild(im);const b=document.createElement("div");b.className="mt";const x=document.createElement("button");x.className="b p";x.textContent="Cerrar";x.onclick=()=>dlg.close();b.appendChild(x);dlg.appendChild(b);dlg.showModal()}
 function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textContent="";
  const A=Object.values(window.AppState&&AppState.actas||{}).filter(a=>norm(a.mesa)===norm(m.mesa)&&norm(a.recinto)===norm(m.recinto)).sort((x,y)=>String(x.dignidad).localeCompare(String(y.dignidad)));
@@ -11235,7 +11243,8 @@ function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textConten
    g.appendChild(w)});c.appendChild(g);box.appendChild(c)})}
 function init(){
  $("#um-session").innerHTML='<div id="um-who" style="line-height:1.4"></div><button id="um-out" class="b" style="margin-top:8px;width:100%;font-size:12px">Cerrar sesión</button>';$("#um-session").classList.add("um");$("#um-out").onclick=logout;root=$("#um-root");dlg=document.createElement("dialog");dlg.className="um";document.body.appendChild(dlg);
- S.me="";
+ let savedId="";try{savedId=localStorage.getItem("CNE_UM_SESSION_ID")||""}catch(e){}
+ S.me=savedId||S.me||"";
  const os=window.saveAppState;window.saveAppState=function(){if(!FULL)return os.apply(this,arguments);const c={d:AppState.distributivo,l:AppState.delegados,a:AppState.actas,cd:AppState.candidatos,rs:AppState.respaldos},g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;if(g.cand)AppState.candidatos=g.cand;if(g.resp)AppState.respaldos=g.resp;
   try{return os.apply(this,arguments)}finally{AppState.distributivo=c.d;AppState.delegados=c.l;AppState.actas=c.a;AppState.candidatos=c.cd;AppState.respaldos=c.rs;if(typeof window.updateGlobalProgress==="function")window.updateGlobalProgress()}};
  const olad=window.loadActaDataForCurrentMesa;if(typeof olad==="function")window.loadActaDataForCurrentMesa=function(){const r=olad.apply(this,arguments);if(LCK(me().rol))applyDelLock();return r};
@@ -11255,7 +11264,17 @@ function init(){
   if(a==="del"){if(u.id===S.me)return note("No permitido","No puedes eliminar tu propia cuenta.");sure("Eliminar usuario",`Se eliminará la cuenta de ${esc(u.nom+" "+u.ape)}. No se puede deshacer; si solo quieres impedir su acceso, desactívala.`,()=>{S.users=S.users.filter(x=>x.id!==u.id);log("Eliminar usuario",u.user);save();applyRole();usuarios(tree())},u.ced)}});
  root.addEventListener("input",ev=>{if(ev.target.id==="um-q"){F.q=ev.target.value;F.page=1;draw()}});
  root.addEventListener("change",ev=>{const k=ev.target.dataset.f;if(!k)return;F[k]=ev.target.value;F.page=1;if(k==="canton"){F.parroquia="";F.recinto=""}if(k==="parroquia")F.recinto="";usuarios(tree())});
-applyRole();showLogin();
+ const restoredUser=S.me?S.users.find(x=>x.id===S.me&&x.activo&&!x.bloq):null;
+ if(restoredUser){
+  const g=$("#um-login");if(g)g.style.display="none";
+  try{const bt=document.getElementById("um-boot");if(bt)bt.remove()}catch(e){}
+  applyScope();applyRole();goHome();
+ }else if(S.me){
+  const g=$("#um-login");if(g)g.style.display="none";
+  applyRole();
+ }else{
+  applyRole();showLogin();
+ }
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
