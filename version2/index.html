@@ -130,6 +130,7 @@ body.rol-coordinador #tab-digitacion div:has(>#alert-inconsistencia){display:non
 body.rol-observador header button[onclick="openSimulacroModal()"],body.rol-observador header button[onclick="openEncerarModal()"],body.rol-observador header button[onclick="openLocalhostModal()"],body.rol-observador header button[onclick="openBackupModal()"],body.rol-observador header button[onclick="saveCurrentHtmlFile()"],body.rol-observador header button[onclick="exportToExcelGlobal()"],body.rol-observador #btn-versiones,body.rol-observador #nf-pop-wrap{display:none!important}
 body.rol-director header button[onclick="openSimulacroModal()"],body.rol-director header button[onclick="openEncerarModal()"],body.rol-director header button[onclick="openLocalhostModal()"],body.rol-director header button[onclick="openBackupModal()"],body.rol-director header button[onclick="saveCurrentHtmlFile()"],body.rol-director #btn-versiones{display:none!important}
 body.rol-no-sa [data-solo-sa],body.rol-no-sa button[onclick="openBackupModal()"]{display:none!important}
+#sidebar-inconsistencias-badge,#sidebar-nocoincide-badge,#nf-badge{display:none!important}
 body.rol-coordinador .xu-bar,body.rol-delegado .xu-bar{display:none!important}
 body.rol-no-sa .xu-bar{display:none!important}
 body.rol-coordinador header button[onclick="openSimulacroModal()"],body.rol-coordinador header button[onclick="openEncerarModal()"],body.rol-coordinador header button[onclick="openLocalhostModal()"],body.rol-coordinador header button[onclick="openBackupModal()"],body.rol-coordinador header button[onclick="saveCurrentHtmlFile()"],body.rol-coordinador header button[onclick="exportToExcelGlobal()"],body.rol-coordinador #btn-versiones{display:none!important}
@@ -200,7 +201,7 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
           <i class="fa-solid fa-triangle-exclamation text-rose-400 w-5 text-center text-base"></i>
           <span>Actas Inconsistentes</span>
         </div>
-        <span id="sidebar-inconsistencias-badge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">1</span>
+        <span id="sidebar-inconsistencias-badge" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40" style="display:none">0</span>
       </button>
 
       <button onclick="switchTab('recintos')" id="tab-btn-recintos" class="nav-tab w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between transition text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white" style="">
