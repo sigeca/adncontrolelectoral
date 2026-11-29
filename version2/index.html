@@ -11022,7 +11022,7 @@ function inScope(v,u){if(v.rol==="superadmin")return true;
  if(v.rol==="supervisor")return u.canton===v.canton&&u.parroquia===v.parroquia;
  if(v.rol==="coordinador")return u.canton===v.canton&&u.parroquia===v.parroquia&&u.recinto===v.recinto;return false}
 const visible=v=>S.users.filter(u=>v.rol==="superadmin"||(u.id!==v.id&&RANK[u.rol]>RANK[v.rol]&&inScope(v,u)));
-const adm=()=>me().rol==="superadmin";const DIRC=["coordinador","digitador"];const esDir=()=>me().rol==="director";const gest=()=>adm()||esDir();const puede=u=>!!u&&(adm()||(esDir()&&DIRC.includes(u.rol)&&u.canton===me().canton&&u.id!==me().id));
+const adm=()=>me().rol==="superadmin";const DIRC=["digitador"];const esDir=()=>me().rol==="director";const gest=()=>adm()||esDir();const puede=u=>!!u&&(adm()||(esDir()&&DIRC.includes(u.rol)&&u.canton===me().canton&&u.id!==me().id));
 let sub="panel",F={q:"",rol:"",canton:"",parroquia:"",recinto:"",estado:"",page:1,ps:8};
 const $=s=>document.querySelector(s);let root,dlg;
 
@@ -11127,8 +11127,8 @@ function usuarios(T){const o=(t,a,v)=>`<option value="">${t}</option>`+a.map(x=>
  <select data-f="parroquia" aria-label="Parroquia" ${F.canton?"":"disabled"}>${o("Todas las parroquias",pars,F.parroquia)}</select>
  <select data-f="recinto" aria-label="Recinto" ${F.parroquia?"":"disabled"}>${o("Todos los recintos",recs,F.recinto)}</select>
  <select data-f="estado" aria-label="Estado"><option value="">Todos los estados</option><option value="a" ${F.estado==="a"?"selected":""}>Activos</option><option value="i" ${F.estado==="i"?"selected":""}>Inactivos</option></select>
- <button class="b" data-a="exp">Exportar Excel</button>${adm()?'<button class="b" data-a="imp">Importar delegados</button>':""}${gest()?'<button class="b" data-a="impc" title="Importa solo a los Coordinadores 1 (principales)'+(adm()?'':' de tu cantón')+'">Importar coordinadores 1</button>':""}${gest()?'<button class="b p" data-a="new">Nuevo usuario</button>':""}</div>
- ${adm()?"":esDir()?'<p style="color:#5d6b76">Como director puedes crear y administrar usuarios con rol <b>Coordinador</b> y <b>Digitador</b> de tu cantón.</p>':'<p style="color:#5d6b76">Vista de consulta: solo el superadministrador crea o modifica usuarios.</p>'}
+ <button class="b" data-a="exp">Exportar Excel</button>${adm()?'<button class="b" data-a="imp">Importar delegados</button>':""}${adm()?'<button class="b" data-a="impc" title="Importa solo a los Coordinadores 1 (principales)">Importar coordinadores 1</button>':""}${gest()?'<button class="b p" data-a="new">Nuevo usuario</button>':""}</div>
+ ${adm()?"":esDir()?'<p style="color:#5d6b76">Como director puedes crear y administrar usuarios con rol <b>Digitador</b> de tu cantón.</p>':'<p style="color:#5d6b76">Vista de consulta: solo el superadministrador crea o modifica usuarios.</p>'}
  <div class="c"><div class="tw"><table><thead><tr><th>Nombre</th><th>Cédula</th><th>Rol</th><th>Territorio</th><th>Último acceso</th><th>Estado</th>${gest()?"<th>Acciones</th>":""}</tr></thead><tbody id="um-tb"></tbody></table></div><div class="pager" id="um-pg"></div></div>`;draw()}
 function draw(){const L=rows(),ps=F.ps>0?F.ps:(L.length||1),n=Math.max(1,Math.ceil(L.length/ps));F.page=Math.min(F.page,n);const P=F.ps>0?L.slice((F.page-1)*ps,F.page*ps):L,a=gest();
  $("#um-tb").innerHTML=P.map(u=>`<tr><td>${esc(u.nom+" "+u.ape)}</td><td>${esc(u.ced)}</td><td>${ROLES[u.rol]}${u.rol==="director"&&u.verPref?'<br><span class="tag" style="background:#ede9fe;color:#5b21b6">Ve Prefectura</span>':""}</td><td>${esc(terr(u))}</td><td>${fdt(u.ultimo)}</td><td><span class="tag ${u.bloq?"bl":u.activo?"on":"off"}">${u.bloq?"Bloqueado":u.activo?"Activo":"Inactivo"}</span></td>
@@ -11166,7 +11166,7 @@ function form(id){const T0=tree(),e=id?S.users.find(u=>u.id===id):null;const DIR
   if(!/^\d{10}$/.test(ced))er.push("La cédula debe tener 10 dígitos.");else if(S.users.some(u=>u.ced===ced&&u.id!==id))er.push("Ya existe un usuario con esa cédula.");
   if(v("tel")&&!/^\d{7,10}$/.test(v("tel")))er.push("El teléfono debe tener entre 7 y 10 dígitos.");
   if(v("mail")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("mail")))er.push("El correo no es válido.");
-  if(!rol)er.push("Selecciona un rol.");else if(DIR&&!DIRC.includes(rol))er.push("Como director solo puedes crear usuarios Coordinador o Digitador.");
+  if(!rol)er.push("Selecciona un rol.");else if(DIR&&!DIRC.includes(rol))er.push("Como director solo puedes crear usuarios con rol Digitador.");
   if(!user)er.push("Ingresa un nombre de usuario.");else if(S.users.some(u=>u.user===user&&u.id!==id))er.push("Ese nombre de usuario ya existe.");
   const lv=LV[rol]||0,a={canton:"",parroquia:"",recinto:"",mesa:""};
   if(rol){LEV.slice(0,lv).forEach(k=>a[k]=vals[k]||"");
@@ -11275,7 +11275,7 @@ function init(){
   if(b.dataset.p){F.page+=+b.dataset.p;draw();return}
   const a=b.dataset.a,u=S.users.find(x=>x.id===b.dataset.id);
   if(a==="exp")return exportar();if(!gest())return;
-  if(a==="new")return form();if(!adm()&&a==="imp")return;if(a==="imp")return importar();if(a==="impc")return importarCoord();
+  if(a==="new")return form();if(!adm()&&(a==="imp"||a==="impc"))return;if(a==="imp")return importar();if(a==="impc")return importarCoord();
   if(!u||!puede(u))return;
   if(a==="edit")return form(u.id);
   if(a==="tog"){if(u.id===S.me)return note("No permitido","No puedes desactivar tu propia cuenta.");u.activo=!u.activo;log(u.activo?"Activar usuario":"Desactivar usuario",u.user);save();applyRole();usuarios(tree())}
