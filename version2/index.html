@@ -12809,7 +12809,7 @@ async function startMysql(){
  if(location.protocol!=="http:"&&location.protocol!=="https:")return false;
  overlay("Cargando datos desde la base de datos…");
  try{
-  const r=await apiFetch("load&_t="+Date.now(),{cache:"no-store"});
+  const r=await apiFetch("load",{cache:"no-store"});
   const raw=await r.text();
   const j=(()=>{try{return JSON.parse(raw)}catch(e){return null}})();
   if(!r.ok||!j||!j.ok||!j.data){
