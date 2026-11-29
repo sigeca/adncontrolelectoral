@@ -3430,6 +3430,13 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
     function guardarRespaldo(key, campo, dataUrl) {
       if (!AppState.respaldos || typeof AppState.respaldos !== 'object') AppState.respaldos = {};
       const r = AppState.respaldos[key] || {};
+      const parts = String(key || '').split('__');
+      if (!r.dignidad && parts[0]) r.dignidad = parts[0];
+      if (!r.canton && parts[1]) r.canton = parts[1];
+      if (!r.parroquia && parts[2]) r.parroquia = parts[2];
+      if (!r.recinto && parts[3]) r.recinto = parts[3];
+      if (!r.mesa && parts[4]) r.mesa = parts[4];
+      r.key = key;
       r[campo] = dataUrl;
       r.timestamp = new Date().toISOString();
       AppState.respaldos[key] = r;
@@ -5403,18 +5410,26 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       if (imgFs && window.activeModalViewMode === "borrador") imgFs.style.transform = transform;
     }
 
+    function getAppRootPath() {
+      const p = String(location.pathname || '');
+      if (/\/version2(?:\/|$)/i.test(p)) return p.replace(/\/version2(?:\/.*)?$/i, '').replace(/\/+$/, '');
+      return p.replace(/\/[^\/]*$/, '').replace(/\/+$/, '');
+    }
+
     window.resolveActaFotoUrl = function(val) {
       if (!val || typeof val !== "string") return "";
       const s = val.trim();
       if (!s || s === "__IDB_PERSISTED__") return "";
       if (/^(data:|https?:|blob:|\/|\.{1,2}\/|media\/)/i.test(s)) return s;
-      return "../actas/" + encodeURIComponent(s);
+      return getAppRootPath() + "/actas/" + encodeURIComponent(s);
     };
 
     async function uploadActaFotoToServer(dataUrl, tipo) {
       if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image")) return dataUrl;
       if (location.protocol !== "http:" && location.protocol !== "https:") return dataUrl;
-      const endpoints = ["../api.php?action=upload_acta_foto", "api.php?action=upload_acta_foto"];
+      const rootApi = getAppRootPath() + "/api.php?action=upload_acta_foto";
+      const endpoints = [...new Set([rootApi, "../api.php?action=upload_acta_foto", "api.php?action=upload_acta_foto"])];
+      let lastErr = "";
       for (const url of endpoints) {
         try {
           const r = await fetch(url, {
@@ -5425,9 +5440,11 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
           if (r.status === 404) continue;
           const j = await r.json().catch(() => null);
           if (r.ok && j && j.ok && j.filename) return j.filename;
+          lastErr = (j && j.error) ? j.error : ("HTTP " + r.status);
           break;
-        } catch (e) {}
+        } catch (e) { lastErr = e.message || "Error de red"; }
       }
+      if (lastErr && typeof showToast === "function") showToast("No se pudo guardar la imagen en actas/: " + lastErr, "error");
       return dataUrl;
     }
 
@@ -10978,8 +10995,9 @@ function predFor(m){
  if(m.rol==="coordinador"||m.rol==="delegado")return r;
  return null;
 }
+function respObj(k,v){if(v&&v.canton)return v;const p=String(k||"").split("__");return Object.assign({dignidad:p[0]||"",canton:p[1]||"",parroquia:p[2]||"",recinto:p[3]||"",mesa:p[4]||""},v||{})}
 function merged(){if(!FULL)return null;const pr=FULL.pred,pa=FULL.predA,a={};Object.keys(FULL.actas).forEach(k=>{if(!pa(FULL.actas[k]))a[k]=FULL.actas[k]});
- const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(!pr(FULL.resp[k]))rs[k]=FULL.resp[k]});
+ const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(!pr(respObj(k,FULL.resp[k])))rs[k]=FULL.resp[k]});
  return {dist:FULL.dist.filter(o=>!pr(o)).concat(AppState.distributivo),del:FULL.del.filter(o=>!pa(o)).concat(AppState.delegados),actas:Object.assign(a,AppState.actas),cand:FULL.cand||AppState.candidatos,resp:Object.assign(rs,AppState.respaldos||{})}}
 function unscope(){if(!FULL)return;const g=merged();AppState.distributivo=g.dist;AppState.delegados=g.del;AppState.actas=g.actas;if(g.cand)AppState.candidatos=g.cand;if(g.resp)AppState.respaldos=g.resp;FULL=null}
 function candPredFor(m){const vpf=m.rol==="superadmin"||(m.rol==="director"&&!!m.verPref);return c=>{if(!c)return false;if(String(c.dignidad||"").toUpperCase()==="PREFECTO"&&!vpf)return false;const cc=norm(c.canton);return !cc||cc==="TODOS"||cc===norm(m.canton)}}
@@ -10988,7 +11006,7 @@ function applyScope(){if(!window.AppState)return;unscope();const m=me(),pr=predF
   FULL={dist:AppState.distributivo||[],del:AppState.delegados||[],actas:AppState.actas||{},cand:AppState.candidatos||[],resp:AppState.respaldos||{},pred:pr,predA:pa,predC:pc};
   AppState.distributivo=FULL.dist.filter(pr);AppState.delegados=FULL.del.filter(pa);AppState.candidatos=FULL.cand.filter(pc);
   const a={};Object.keys(FULL.actas).forEach(k=>{if(pa(FULL.actas[k]))a[k]=FULL.actas[k]});AppState.actas=a;
-  const rs={};Object.keys(FULL.resp).forEach(k=>{if(pr(FULL.resp[k]))rs[k]=FULL.resp[k]});AppState.respaldos=rs}
+  const rs={};Object.keys(FULL.resp).forEach(k=>{if(pr(respObj(k,FULL.resp[k])))rs[k]=FULL.resp[k]});AppState.respaldos=rs}
  Object.assign(AppState,{selectedCanton:"",selectedParroquia:"",selectedZona:"",selectedRecinto:"",selectedMesaCode:""});
  ["initTab1Selectors","initDelegadosSelectors","populateDistributivoFilterSelects"].forEach(n=>{try{if(typeof window[n]==="function")window[n]()}catch(e){}});
  if(typeof window.updateGlobalProgress==="function"){try{window.updateGlobalProgress()}catch(e){}}
@@ -11165,7 +11183,7 @@ window.__UM={getS:()=>S,rol:()=>me().rol,verPref:()=>{const m=me();return m.rol=
   AppState.distributivo=o.dist.filter(FULL.pred);AppState.delegados=o.del.filter(FULL.predA);
   if(Array.isArray(FULL.cand)&&FULL.predC)AppState.candidatos=FULL.cand.filter(FULL.predC);
   const a={};Object.keys(o.actas).forEach(k=>{if(FULL.predA(o.actas[k]))a[k]=o.actas[k]});AppState.actas=a;
-  const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(FULL.pred(FULL.resp[k]))rs[k]=FULL.resp[k]});AppState.respaldos=rs;
+  const rs={};Object.keys(FULL.resp||{}).forEach(k=>{if(FULL.pred(respObj(k,FULL.resp[k])))rs[k]=FULL.resp[k]});AppState.respaldos=rs;
   setTimeout(lockTerritorioSelects,0);return true},
  setShared(users,audit,first){const m=S.me;if(Array.isArray(users)&&users.length)S.users=users;if(Array.isArray(audit))S.audit=audit;S.me=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   try{if(m&&!S.users.find(u=>u.id===m)){logout();return}const t=document.getElementById("tab-usuarios");if(root&&t&&!t.classList.contains("hidden")&&!(dlg&&dlg.open))render()}catch(e){}},
@@ -12581,7 +12599,9 @@ async function processPhotos(){const S=src(),objs=[];[S.actas,S.resp].forEach(m=
 /* ---------- escritura ---------- */
 function schedule(){if((!db&&!mysqlMode)||readOnly)return;clearTimeout(timer);timer=setTimeout(push,600)}
 async function apiFetch(action,opts){
- const bases=[mysqlApiBase,"api.php"];
+ const p=String(location.pathname||"");
+ const rootApi=/\/version2(?:\/|$)/i.test(p)?(p.replace(/\/version2(?:\/.*)?$/i,"").replace(/\/+$/,"")+"/api.php"):mysqlApiBase;
+ const bases=[...new Set([rootApi,mysqlApiBase,"api.php"])];
  let last=null;
  for(const base of bases){
   const r=await fetch(base+"?action="+encodeURIComponent(action),opts);
