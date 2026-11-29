@@ -5403,6 +5403,34 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       if (imgFs && window.activeModalViewMode === "borrador") imgFs.style.transform = transform;
     }
 
+    window.resolveActaFotoUrl = function(val) {
+      if (!val || typeof val !== "string") return "";
+      const s = val.trim();
+      if (!s || s === "__IDB_PERSISTED__") return "";
+      if (/^(data:|https?:|blob:|\/|\.{1,2}\/|media\/)/i.test(s)) return s;
+      return "../actas/" + encodeURIComponent(s);
+    };
+
+    async function uploadActaFotoToServer(dataUrl, tipo) {
+      if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image")) return dataUrl;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return dataUrl;
+      const endpoints = ["../api.php?action=upload_acta_foto", "api.php?action=upload_acta_foto"];
+      for (const url of endpoints) {
+        try {
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageDataUrl: dataUrl, tipo: tipo || "acta" })
+          });
+          if (r.status === 404) continue;
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.ok && j.filename) return j.filename;
+          break;
+        } catch (e) {}
+      }
+      return dataUrl;
+    }
+
     function setActaFotoPreview(photoDataUrl) {
       window.currentActaFotoData = photoDataUrl || null;
       window.actaFotoRotation = 0;
@@ -5418,7 +5446,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
 
       if (photoDataUrl) {
         if (img) {
-          img.src = photoDataUrl;
+          img.src = window.resolveActaFotoUrl(photoDataUrl);
           img.classList.remove("hidden");
         }
         if (placeholder) placeholder.classList.add("hidden");
@@ -5459,7 +5487,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
 
       if (photoDataUrl) {
         if (img) {
-          img.src = photoDataUrl;
+          img.src = window.resolveActaFotoUrl(photoDataUrl);
           img.classList.remove("hidden");
         }
         if (placeholder) placeholder.classList.add("hidden");
@@ -5495,7 +5523,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       }
 
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = async function(evt) {
         const dataUrl = evt.target.result;
         setActaFotoPreview(dataUrl);
 
@@ -5506,11 +5534,14 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         const mesa = document.getElementById("sel-mesa")?.value || AppState.selectedMesaCode || "";
         const key = getActaKey(activeDignidad, canton, parroquia, recinto, mesa);
 
+        const storedVal = await uploadActaFotoToServer(dataUrl, "acta");
+        window.currentActaFotoData = storedVal;
+
         if (AppState.actas[key]) {
-          AppState.actas[key].fotoActa = dataUrl;
+          AppState.actas[key].fotoActa = storedVal;
           saveAppState();
         } else {
-          guardarRespaldo(key, 'fotoActa', dataUrl);
+          guardarRespaldo(key, 'fotoActa', storedVal);
         }
         if (window.__refrescarMapaMesas) window.__refrescarMapaMesas();
         if (window.registrarNotifFoto) registrarNotifFoto('ACTA', { dignidad: activeDignidad, canton, parroquia, recinto, mesa }); else showToast("Foto oficial del acta cargada correctamente.", "success");
@@ -5535,7 +5566,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
       }
 
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = async function(evt) {
         const dataUrl = evt.target.result;
         setBorradorFotoPreview(dataUrl);
 
@@ -5546,11 +5577,14 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         const mesa = document.getElementById("sel-mesa")?.value || AppState.selectedMesaCode || "";
         const key = getActaKey(activeDignidad, canton, parroquia, recinto, mesa);
 
+        const storedVal = await uploadActaFotoToServer(dataUrl, "borrador");
+        window.currentBorradorFotoData = storedVal;
+
         if (AppState.actas[key]) {
-          AppState.actas[key].fotoBorrador = dataUrl;
+          AppState.actas[key].fotoBorrador = storedVal;
           saveAppState();
         } else {
-          guardarRespaldo(key, 'fotoBorrador', dataUrl);
+          guardarRespaldo(key, 'fotoBorrador', storedVal);
         }
         if (window.__refrescarMapaMesas) window.__refrescarMapaMesas();
         if (window.registrarNotifFoto) registrarNotifFoto('BORRADOR', { dignidad: activeDignidad, canton, parroquia, recinto, mesa }); else showToast("Foto del borrador de escrutinio cargada correctamente.", "success");
@@ -5673,7 +5707,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         singleContainer?.classList.remove("hidden");
         compareContainer?.classList.add("hidden");
         if (imgSingle) {
-          imgSingle.src = window.currentActaFotoData || "";
+          imgSingle.src = window.resolveActaFotoUrl ? window.resolveActaFotoUrl(window.currentActaFotoData) : (window.currentActaFotoData || "");
           imgSingle.alt = "Foto Oficial del Acta";
           applyActaFotoTransform();
         }
@@ -5681,7 +5715,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         singleContainer?.classList.remove("hidden");
         compareContainer?.classList.add("hidden");
         if (imgSingle) {
-          imgSingle.src = window.currentBorradorFotoData || "";
+          imgSingle.src = window.resolveActaFotoUrl ? window.resolveActaFotoUrl(window.currentBorradorFotoData) : (window.currentBorradorFotoData || "");
           imgSingle.alt = "Foto del Borrador de Escrutinio";
           applyBorradorFotoTransform();
         }
@@ -5695,7 +5729,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         const compBorradorEmpty = document.getElementById("modal-comparar-borrador-empty");
 
         if (window.currentActaFotoData) {
-          if (compOficialImg) { compOficialImg.src = window.currentActaFotoData; compOficialImg.classList.remove("hidden"); }
+          if (compOficialImg) { compOficialImg.src = window.resolveActaFotoUrl ? window.resolveActaFotoUrl(window.currentActaFotoData) : window.currentActaFotoData; compOficialImg.classList.remove("hidden"); }
           compOficialEmpty?.classList.add("hidden");
         } else {
           if (compOficialImg) compOficialImg.classList.add("hidden");
@@ -5703,7 +5737,7 @@ window.addEventListener("pageshow",function(e){if(e.persisted){var b=document.qu
         }
 
         if (window.currentBorradorFotoData) {
-          if (compBorradorImg) { compBorradorImg.src = window.currentBorradorFotoData; compBorradorImg.classList.remove("hidden"); }
+          if (compBorradorImg) { compBorradorImg.src = window.resolveActaFotoUrl ? window.resolveActaFotoUrl(window.currentBorradorFotoData) : window.currentBorradorFotoData; compBorradorImg.classList.remove("hidden"); }
           compBorradorEmpty?.classList.add("hidden");
         } else {
           if (compBorradorImg) compBorradorImg.classList.add("hidden");
@@ -11147,7 +11181,7 @@ function respaldo(){const m=me(),box=$("#um-resp");if(!box)return;box.textConten
  A.forEach(a=>{const c=document.createElement("div");c.className="c";c.style.marginTop="12px";const t=document.createElement("h2");t.textContent=a.dignidad+(a.timestamp?" · "+fdt(a.timestamp):"");c.appendChild(t);
   const g=document.createElement("div");g.className="g";g.style.gridTemplateColumns="repeat(auto-fit,minmax(260px,1fr))";
   [["Acta oficial",a.fotoActa],["Borrador",a.fotoBorrador]].forEach(([l,src])=>{const w=document.createElement("div"),lb=document.createElement("div");lb.textContent=l;lb.style.cssText="font-weight:600;margin-bottom:6px";w.appendChild(lb);
-   if(typeof src==="string"&&(src.startsWith("data:image")||src.indexOf("/_blob/")>=0||/^https?:/.test(src)||/^media\/[^\s]+\.(jpe?g|png|webp|gif)$/i.test(src))){const im=document.createElement("img");im.src=src;im.alt=l+" · "+a.dignidad;im.style.cssText="max-width:100%;max-height:420px;border:1px solid #d5dcd8;border-radius:8px;cursor:zoom-in";im.onclick=()=>zoom(src,im.alt);w.appendChild(im)}
+   if(typeof src==="string"&&(src.startsWith("data:image")||src.indexOf("/_blob/")>=0||/^https?:/.test(src)||/^media\/[^\s]+\.(jpe?g|png|webp|gif)$/i.test(src)||/^[^\/\s]+\.(jpe?g|png|webp|gif)$/i.test(src))){const u=window.resolveActaFotoUrl?window.resolveActaFotoUrl(src):src;const im=document.createElement("img");im.src=u;im.alt=l+" · "+a.dignidad;im.style.cssText="max-width:100%;max-height:420px;border:1px solid #d5dcd8;border-radius:8px;cursor:zoom-in";im.onclick=()=>zoom(u,im.alt);w.appendChild(im)}
    else{const e=document.createElement("div");e.style.color="#5d6b76";e.textContent=src==="__IDB_PERSISTED__"?"La foto está guardada pero aún no se carga en este equipo. Recarga la página.":"Sin foto cargada.";w.appendChild(e)}
    g.appendChild(w)});c.appendChild(g);box.appendChild(c)})}
 function init(){
@@ -11685,7 +11719,7 @@ function kpis(all){const n=all.length,c=x=>all.filter(x).length;
   ["Sin respaldo gráfico",c(a=>!tiene(a.fotoActa)&&!tiene(a.fotoBorrador)),"fa-image","text-slate-500"],["Oficial ≠ borrador",c(a=>a.no_coincide),"fa-not-equal","text-rose-600"],
   ["Firmas completas",c(a=>a.firmas_completas),"fa-file-signature","text-indigo-600"],["Inconsistentes",c(a=>!a.cuadrada),"fa-triangle-exclamation","text-amber-600"]];
  document.getElementById("repo-kpis").innerHTML=k.map(([t,v,i,cl])=>`<div class="bg-white border border-slate-200 rounded-2xl p-4"><div class="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1.5"><i class="fa-solid ${i} ${cl}"></i>${t}</div><div class="text-xl font-black text-slate-900">${v.toLocaleString()}</div><div class="text-[10px] text-slate-400">${n?((v*100/n).toFixed(1)+"% del total"):"&nbsp;"}</div></div>`).join("")}
-function miniatura(src,lbl,cls){return tiene(src)?`<div class="relative aspect-[3/4] bg-slate-100 rounded-lg overflow-hidden border border-slate-200"><img src="${esc(src)}" loading="lazy" alt="${lbl}" class="w-full h-full object-cover"><span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-white ${cls}">${lbl}</span></div>`
+function miniatura(src,lbl,cls){const u=window.resolveActaFotoUrl?window.resolveActaFotoUrl(src):src;return tiene(src)?`<div class="relative aspect-[3/4] bg-slate-100 rounded-lg overflow-hidden border border-slate-200"><img src="${esc(u)}" loading="lazy" alt="${lbl}" class="w-full h-full object-cover"><span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-white ${cls}">${lbl}</span></div>`
  :`<div class="aspect-[3/4] bg-slate-50 rounded-lg border border-dashed border-slate-300 flex flex-col items-center justify-center text-[10px] text-slate-400"><i class="fa-solid fa-image text-lg mb-1"></i>Sin ${lbl.toLowerCase()}</div>`}
 function render(){
  const sec=document.getElementById("tab-repositorio");if(!sec||sec.classList.contains("hidden"))return;const {all,lst}=lista();kpis(all);
@@ -11729,7 +11763,7 @@ window.repoExportar=function(){if(typeof XLSX==="undefined"){T("No está disponi
 
 /* ---------- PDF con todas las fotos de las actas (filtros actuales) ---------- */
 function cargarImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
-async function aJpeg(u,maxLado){if(!tiene(u))return null;let im=null,tmp=null;
+async function aJpeg(u,maxLado){if(!tiene(u))return null;u=window.resolveActaFotoUrl?window.resolveActaFotoUrl(u):u;let im=null,tmp=null;
  try{const r=await fetch(u);if(r.ok){const b=await r.blob();tmp=URL.createObjectURL(b);im=await cargarImg(tmp)}}catch(e){}
  if(!im){im=await new Promise(res=>{const x=new Image();x.crossOrigin="anonymous";x.onload=()=>res(x);x.onerror=()=>res(null);x.src=u})}
  if(!im){if(tmp)URL.revokeObjectURL(tmp);return null}
@@ -14050,7 +14084,8 @@ async function callGeminiDirect(apiKey, imageDataUrl, dignidad, candidatos) {
 
 function resizeImageForOcr(u) {
   return new Promise(res => {
-    if (!u || typeof u !== "string" || !u.startsWith("data:image")) return res(u);
+    if (!u || typeof u !== "string") return res(u);
+    const srcUrl = (!u.startsWith("data:image") && window.resolveActaFotoUrl) ? window.resolveActaFotoUrl(u) : u;
     const im = new Image();
     im.onload = () => {
       let w = im.naturalWidth, h = im.naturalHeight;
@@ -14068,7 +14103,7 @@ function resizeImageForOcr(u) {
       res(out);
     };
     im.onerror = () => res(u);
-    im.src = u;
+    im.src = srcUrl;
   });
 }
 
