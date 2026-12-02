@@ -329,6 +329,11 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
               <span class="hidden sm:inline">Localhost</span>
             </button>
 
+            <button data-solo-sa onclick="openBackupModal()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition" title="Descargar respaldo de la base de datos en JSON (Solo Administrador)">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span class="hidden sm:inline">Respaldo JSON</span>
+            </button>
+
             <button onclick="saveCurrentHtmlFile()" class="px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition" title="Descargar como archivo HTML completo e independiente">
               <i class="fa-solid fa-file-code"></i>
               <span class="hidden sm:inline">Guardar HTML</span>
@@ -388,11 +393,18 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
         </div>
 
         <p class="text-xs text-slate-500 leading-relaxed">
-          Los datos se gestionan directamente en la base de datos del servidor. Los respaldos y restauraciones en formato <strong>JSON</strong> están deshabilitados para evitar sobrescrituras involuntarias.
+          Los datos se gestionan directamente en la base de datos del servidor. Como administrador puede descargar una copia de respaldo en formato <strong>JSON</strong> o un archivo <strong>HTML</strong> de solo lectura. La restauración desde JSON permanece deshabilitada para evitar sobrescrituras involuntarias.
         </p>
 
-        <div class="grid grid-cols-1 gap-3 pt-2">
-          <button onclick="saveCurrentHtmlFile()" class="p-3 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-xl text-left transition flex flex-col justify-between group">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button data-solo-sa onclick="exportToJsonBackup()" class="p-3 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-xl text-left transition flex flex-col justify-between group">
+            <div class="text-brand-600 font-bold text-xs flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-download"></i> Respaldo JSON
+            </div>
+            <div class="text-[11px] text-slate-600">Descarga la base de datos completa (actas, mesas, candidatos, delegados y registros) en formato <code class="text-brand-700 font-mono">.json</code>.</div>
+          </button>
+
+          <button data-solo-sa onclick="saveCurrentHtmlFile()" class="p-3 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-xl text-left transition flex flex-col justify-between group">
             <div class="text-violet-700 font-bold text-xs flex items-center gap-1.5 mb-1">
               <i class="fa-solid fa-file-code"></i> Guardar HTML
             </div>
@@ -524,7 +536,10 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
           </div>
         </div>
 
-        <div class="flex justify-end items-center pt-2 border-t border-slate-100">
+        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+          <button data-solo-sa onclick="exportToJsonBackup()" class="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1">
+            <i class="fa-solid fa-download"></i> Descargar respaldo JSON antes de continuar
+          </button>
           <button onclick="closeEncerarModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition">
             Cancelar
           </button>
@@ -3217,6 +3232,9 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
         <span id="sync-badge" class="inline-flex items-center gap-1.5 text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Servidor Local / Sincronización Lista
         </span>
+        <button data-solo-sa onclick="openBackupModal()" class="text-brand-600 hover:underline font-bold">
+          <i class="fa-solid fa-database mr-1"></i> Respaldar Base de Datos (JSON)
+        </button>
       </div>
     </div>
   </footer>
@@ -4413,7 +4431,7 @@ window.addEventListener("pageshow",function(){try{var b=document.querySelector('
     }
 
     function openBackupModal() {
-      if (window.__esSA && !window.__esSA()) { showToast("Solo el Administrador puede respaldar o restaurar la base de datos.", "error"); return; }
+      if (!window.__esSA || !window.__esSA()) { showToast("Solo el Administrador puede respaldar la base de datos.", "error"); return; }
       document.getElementById('modal-backup')?.classList.remove('hidden');
     }
     function closeBackupModal() { document.getElementById('modal-backup')?.classList.add('hidden'); }
@@ -10859,7 +10877,40 @@ function initDelegadosSelectors() {
     }
 
     function exportToJsonBackup() {
-      showToast("Los respaldos JSON están deshabilitados: los datos se gestionan directamente en la base de datos.", "info");
+      if (!window.__esSA || !window.__esSA()) {
+        showToast("Solo el Administrador puede respaldar la base de datos.", "error");
+        return;
+      }
+      const pagosData = (window.__PAGOS && typeof window.__PAGOS.get === 'function') ? window.__PAGOS.get() : null;
+      const umState = (window.__UM && typeof window.__UM.getS === 'function') ? window.__UM.getS() : null;
+      const dataToExport = {
+        version: "2.0",
+        fecha_exportacion: new Date().toISOString(),
+        actas: AppState.actas || {},
+        respaldos: AppState.respaldos || {},
+        candidatos: AppState.candidatos || [],
+        delegados: AppState.delegados || [],
+        distributivo: AppState.distributivo || [],
+        pagos: pagosData ? (pagosData.pagos || {}) : {},
+        tarifas: pagosData ? (pagosData.tarifas || {}) : {},
+        alimentacion: (window.__ALIM && typeof window.__ALIM.get === 'function') ? window.__ALIM.get() : {},
+        notificaciones: (window.__NOTIF && typeof window.__NOTIF.get === 'function') ? window.__NOTIF.get() : {},
+        usuarios: umState ? (umState.users || []) : [],
+        auditoria: umState ? (umState.audit || []) : []
+      };
+
+      const blob = new Blob([JSON.stringify(dataToExport, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.href = url;
+      downloadAnchor.download = `Respaldo_Conteo_Electoral_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      URL.revokeObjectURL(url);
+
+      showToast("Respaldo de la base de datos (JSON) descargado con éxito.", "success");
+      closeBackupModal();
     }
 
     function importFromJsonBackup(e) {
